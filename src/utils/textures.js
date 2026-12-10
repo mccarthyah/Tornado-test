@@ -30,20 +30,33 @@ function makeCloudPuffTexture() {
     for (let x = 0; x < size; x++) {
       const nx = (x / size) * 2 - 1;
       const ny = (y / size) * 2 - 1;
-      const r = Math.sqrt(nx * nx + ny * ny);
+      // Domain-warped crisp cauliflower cumulonimbus lobes
+      const warpX = (fbm2D(x * 0.025 + 1.7, y * 0.025 + 9.2, 3) - 0.5) * 0.42;
+      const warpY = (fbm2D(x * 0.025 + 6.4, y * 0.025 + 3.1, 3) - 0.5) * 0.42;
+      const r = Math.sqrt((nx + warpX * 0.45) * (nx + warpX * 0.45) + (ny + warpY * 0.45) * (ny + warpY * 0.45));
       const radial = Math.max(0, 1 - r);
-      const n1 = fbm2D(x * 0.032 + 5.2, y * 0.032 + 1.9, 5);
-      const n2 = fbm2D(x * 0.075 + 19.4, y * 0.075 + 8.1, 3);
-      const billow = Math.pow(radial, 1.35) * (0.52 + 0.68 * n1) * (0.75 + 0.35 * n2);
-      const alpha = Math.min(1, Math.max(0, (billow - 0.08) * 1.45));
 
-      // Encode subtle self-shadowing height in RGB (top-left slightly brighter for volumetric feel)
-      const shade = 0.72 + 0.28 * n1 - 0.1 * ny;
+      const nMacro = fbm2D(x * 0.028 + warpX * 3.0 + 5.2, y * 0.028 + warpY * 3.0 + 1.9, 5);
+      const nMeso = fbm2D(x * 0.068 + 19.4, y * 0.068 + 8.1, 4);
+      const nMicro = fbm2D(x * 0.16 + 41.0, y * 0.16 + 13.7, 3);
+
+      // Ridged cauliflower turgid lobes
+      const lobe = 1.0 - Math.abs(nMeso * 2.0 - 1.0) * 0.45;
+      const billow = Math.pow(radial, 1.2) * (0.48 + 0.72 * nMacro) * lobe * (0.82 + 0.28 * nMicro);
+      const alpha = Math.min(1, Math.max(0, (billow - 0.065) * 1.55));
+
+      // Encode rich multi-channel volumetric lighting data:
+      // R: Self-shadowed top-down dome luminance
+      // G: Rim / silver-lining scattering thickness (thin outer edges = bright)
+      // B: Internal turbulent density for lightning subsurface glow
+      const domeLight = Math.min(1, Math.max(0, 0.56 + 0.36 * nMacro + 0.16 * lobe - 0.24 * ny));
+      const rimScatter = Math.min(1, Math.max(0, (1.0 - alpha * 0.72) * (0.55 + 0.45 * nMicro)));
+      const coreDensity = Math.min(1, Math.max(0, nMacro * 0.65 + nMeso * 0.35));
+
       const idx = (y * size + x) * 4;
-      const c = Math.round(Math.min(255, Math.max(0, shade * 255)));
-      data[idx] = c;
-      data[idx + 1] = c;
-      data[idx + 2] = c;
+      data[idx] = Math.round(domeLight * 255);
+      data[idx + 1] = Math.round(rimScatter * 255);
+      data[idx + 2] = Math.round(coreDensity * 255);
       data[idx + 3] = Math.round(alpha * 255);
     }
   }

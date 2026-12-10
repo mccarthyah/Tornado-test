@@ -252,23 +252,23 @@ export function evaluateStoryState(u, elapsedSeconds) {
  */
 const SHOTS = [
   // t = 0.00: Establishing wide behind & left of bystander, framing golden wheat, village & distant western storm
-  { u: 0.0, pos: [-2.8, 12.15, 49.5], look: [1.2, 11.0, -65.0], fov: 45 },
-  // t = 0.18: Slow push toward bystander's shoulder looking toward western plain as wall cloud & funnel begin descending
-  { u: 0.18, pos: [0.6, 11.55, 47.0], look: [-32.0, 22.0, -95.0], fov: 47 },
-  // t = 0.32: Dramatic widescreen framing past bystander showing the ENTIRE funnel cloud from ground collar to cloud ceiling!
-  { u: 0.32, pos: [4.4, 10.85, 46.8], look: [-38.0, 32.0, -104.0], fov: 50 },
-  // t = 0.45: Outer eyewall tempest — full head-to-toe vortex towering behind the lit village & calm bystander
-  { u: 0.45, pos: [-0.8, 11.75, 48.8], look: [-8.0, 32.0, -105.0], fov: 51 },
+  { u: 0.0, pos: [-2.8, 12.15, 49.5], look: [1.2, 11.0, -65.0], fov: 46 },
+  // t = 0.18: Wide horizon push past bystander's shoulder as the colossal shelf wall & funnel span the western sky
+  { u: 0.18, pos: [0.6, 11.55, 47.2], look: [-30.0, 23.0, -98.0], fov: 50 },
+  // t = 0.32: Panoramic anamorphic framing showing the horizon-spanning mothership shelf & ENTIRE multi-vortex funnel!
+  { u: 0.32, pos: [4.4, 10.85, 47.0], look: [-36.0, 32.0, -104.0], fov: 53 },
+  // t = 0.45: Outer eyewall tempest — colossal supercell wall & wide wedge vortex towering behind village & bystander
+  { u: 0.45, pos: [-0.8, 11.75, 49.0], look: [-8.0, 33.0, -105.0], fov: 54 },
   // t = 0.56: Entering the Eye — crane sweeps behind bystander and tilts skyward into the colossal open eye stadium!
-  { u: 0.56, pos: [1.6, 10.55, 46.4], look: [0.0, 48.0, -24.0], fov: 54 },
+  { u: 0.56, pos: [1.6, 10.55, 46.4], look: [0.0, 48.0, -24.0], fov: 55 },
   // t = 0.65: Deep inside the Eye Cathedral — slow orbital glide showing rotating cloud walls, stars & sunbeams + bystander
-  { u: 0.65, pos: [3.9, 10.7, 45.9], look: [-2.0, 44.0, -28.0], fov: 53 },
-  // t = 0.76: Trailing eyewall sweeps east — full view of the receding funnel cloud & glistening valley
-  { u: 0.76, pos: [-2.2, 11.75, 48.2], look: [36.0, 30.0, -104.0], fov: 49 },
-  // t = 0.89: Storm passing away — sweeping crane framing eastern rainbow, warm sunset beams & peaceful village
-  { u: 0.89, pos: [-3.2, 12.35, 49.2], look: [16.0, 15.0, -68.0], fov: 45 },
+  { u: 0.65, pos: [3.9, 10.7, 45.9], look: [-2.0, 44.0, -28.0], fov: 54 },
+  // t = 0.76: Trailing eyewall sweeps east — wide vista of the receding supercell & multi-vortex funnel cloud
+  { u: 0.76, pos: [-2.2, 11.75, 48.4], look: [34.0, 30.0, -104.0], fov: 52 },
+  // t = 0.89: Storm passing away — sweeping crane framing eastern double rainbow, warm sunset beams & peaceful village
+  { u: 0.89, pos: [-3.2, 12.35, 49.2], look: [16.0, 15.0, -68.0], fov: 46 },
   // t = 1.00: Seamless return to Act I framing
-  { u: 1.0, pos: [-2.8, 12.15, 49.5], look: [1.2, 11.0, -65.0], fov: 45 }
+  { u: 1.0, pos: [-2.8, 12.15, 49.5], look: [1.2, 11.0, -65.0], fov: 46 }
 ];
 
 function evaluateDirectorCamera(t, elapsedSeconds, wallFury, eyeFactor) {

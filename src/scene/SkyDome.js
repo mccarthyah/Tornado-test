@@ -56,6 +56,28 @@ export function createSkyDome() {
         return fract((p.x + p.y) * p.z);
       }
 
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash31(vec3(i, 0.0));
+        float b = hash31(vec3(i + vec2(1.0, 0.0), 0.0));
+        float c = hash31(vec3(i + vec2(0.0, 1.0), 0.0));
+        float d = hash31(vec3(i + vec2(1.0, 1.0), 0.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      float fbmSky(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise2(p);
+          p = p * 2.07 + vec2(13.1, 7.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+
       vec3 spectralRainbow(float t) {
         // Physically inspired smooth rainbow spectrum for t in [0, 1]
         vec3 c = 0.5 + 0.5 * cos(6.28318 * (vec3(1.0, 1.0, 1.0) * t + vec3(0.00, 0.33, 0.67)));
@@ -80,13 +102,29 @@ export function createSkyDome() {
         float sunDisc = smoothstep(0.99935, 0.99982, dot(dir, uSunDir));
         sky += uSunColor * 2.8 * sunDisc * clamp(sunVisibility, 0.0, 1.0);
 
-        // Directional storm wall bruising the sky from the storm's current bearing
-        float stormSide = smoothstep(-0.45, 0.75, dot(normalize(vec3(dir.x, 0.0, dir.z)), normalize(vec3(uStormDir.x, 0.0, uStormDir.z))));
-        vec3 stormCloudTint = vec3(0.045, 0.062, 0.092);
-        // greenish-teal hail core tint subtle hint in severe supercells
-        vec3 hailCoreTint = vec3(0.065, 0.125, 0.135);
-        vec3 anvilColor = mix(stormCloudTint, hailCoreTint, stormSide * 0.45);
-        sky = mix(sky, anvilColor, uStormPresence * (0.55 + 0.40 * stormSide) * (1.0 - uEyeFactor * 0.75));
+        // Horizon-spanning storm wall & radial stratospheric anvil striations + mammatus pouches!
+        vec2 horizDir = normalize(vec2(dir.x, dir.z) + vec2(0.0001));
+        vec2 stormHoriz = normalize(vec2(uStormDir.x, uStormDir.z) + vec2(0.0001));
+        float stormSide = smoothstep(-0.78, 0.65, dot(horizDir, stormHoriz));
+
+        // Project onto upper sky dome for procedural radial anvil striations & mammatus cloud pouches
+        vec2 skyUv = dir.xz / max(0.14, dir.y + 0.18);
+        float anvilStreaks = fbmSky(skyUv * 1.45 - vec2(uTime * 0.035, uTime * 0.012));
+        float mammatusRaw = fbmSky(skyUv * 4.8 + vec2(uTime * 0.05, -uTime * 0.02));
+        float mammatusPouches = pow(1.0 - abs(mammatusRaw * 2.0 - 1.0), 2.2);
+
+        vec3 stormCloudTint = vec3(0.036, 0.050, 0.078);
+        // Authentic severe-supercell turquoise/jade hail-vault glow in the storm's core!
+        vec3 hailCoreTint = vec3(0.058, 0.148, 0.158);
+        vec3 mammatusGold = uSunColor * 0.36;
+
+        vec3 anvilColor = mix(stormCloudTint, hailCoreTint, stormSide * 0.52 * anvilStreaks);
+        anvilColor += mammatusGold * mammatusPouches * (1.0 - stormSide * 0.55) * smoothstep(0.05, 0.48, elev);
+        // Dramatic shelf-band horizontal striations near the horizon
+        float horizonStriation = sin(elev * 52.0 + anvilStreaks * 7.5) * 0.5 + 0.5;
+        anvilColor *= (0.86 + 0.24 * anvilStreaks + 0.12 * horizonStriation * (1.0 - smoothstep(0.0, 0.28, elev)));
+
+        sky = mix(sky, anvilColor, uStormPresence * (0.68 + 0.30 * stormSide) * (1.0 - uEyeFactor * 0.78));
 
         // ACT IV: Overhead Calm Eye Portal!
         // Directly above (high dir.y, slightly centered over valley z < 0), the storm canopy parts into a breathtaking circular amphitheater
