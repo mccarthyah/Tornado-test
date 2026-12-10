@@ -1,4 +1,4 @@
-name: Deploy Three.js Film to GitHub Pages
+name: Build & Deploy Three.js Film to GitHub Pages
 
 on:
   push:
@@ -19,6 +19,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      pages_enabled: ${{ steps.check_pages.outputs.enabled }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -35,17 +37,30 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
+      - name: Check if GitHub Pages is enabled
+        id: check_pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" >/dev/null 2>&1; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Enable GitHub Pages Once::In Repository Settings -> Pages, select either 'GitHub Actions' or 'Deploy from a branch -> /docs' to publish https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          fi
+
       - name: Configure GitHub Pages
+        if: steps.check_pages.outputs.enabled == 'true'
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Upload artifact
+        if: steps.check_pages.outputs.enabled == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: "./docs"
 
   deploy:
+    if: needs.build.outputs.pages_enabled == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
