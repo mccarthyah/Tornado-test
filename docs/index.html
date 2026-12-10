@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Eye Over Golden Hollow — 16:9 Three.js Cinematic Storm</title>
+    <meta
+      name="description"
+      content="An audiovisual Three.js short film in 16:9: an untouched bystander on a ridge above wheat fields and an early-evening village watches a colossal supercell arrive, open its calm eye overhead, and pass into twilight."
+    />
+    <script type="module" crossorigin src="./assets/index-BjvTFNdZ.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CoVbTws3.css">
+  </head>
+  <body>
+    <main id="stage-shell" aria-label="16:9 Cinematic Viewport">
+      <div id="cinema-frame">
+        <canvas id="scene-canvas"></canvas>
+
+        <!-- Subtle film vignette + rain lens droplets overlay -->
+        <div id="lens-overlay" aria-hidden="true"></div>
+
+        <!-- Chapter / Story card -->
+        <header id="chapter-banner" class="hud-fade">
+          <div class="chapter-kicker" id="chapter-kicker">ACT I · 18:42</div>
+          <h1 class="chapter-title" id="chapter-title">Golden Dusk Over Hollow Vale</h1>
+          <p class="chapter-caption" id="chapter-caption">
+            Warm evening wind sweeps the ripening wheat while an anvil wall gathers on the western plain.
+          </p>
+        </header>
+
+        <!-- Atmospheric telemetry pill (subtle, toggleable) -->
+        <aside id="telemetry-pill" class="hud-fade" aria-label="Storm telemetry">
+          <div class="tele-item">
+            <span class="tele-label">BAROMETER</span>
+            <span class="tele-val" id="tele-pressure">1012 hPa</span>
+          </div>
+          <div class="tele-sep"></div>
+          <div class="tele-item">
+            <span class="tele-label">OUTFLOW GUST</span>
+            <span class="tele-val" id="tele-wind">14 km/h</span>
+          </div>
+          <div class="tele-sep"></div>
+          <div class="tele-item">
+            <span class="tele-label">CORE RANGE</span>
+            <span class="tele-val" id="tele-dist">18.4 km W</span>
+          </div>
+          <div class="tele-sep"></div>
+          <div class="tele-item">
+            <span class="tele-label">SUBJECT</span>
+            <span class="tele-val tele-safe" id="tele-safe">UNTOUCHED · RIDGE SANCTUARY</span>
+          </div>
+        </aside>
+
+        <!-- Start / Sound Gate Overlay -->
+        <section id="intro-overlay" role="dialog" aria-labelledby="intro-title">
+          <div class="intro-card">
+            <div class="intro-eyebrow">THREE.JS REAL-TIME AUDIOVISUAL FILM · 16:9 WIDESCREEN</div>
+            <h2 id="intro-title">Eye Over Golden Hollow</h2>
+            <p class="intro-lead">
+              Early evening above a quiet wheat-field village. From the stone ridge sanctuary, a lone bystander watches a colossal supercell approach across the valley, pass directly overhead until the silent cathedral of the storm’s eye opens above, and drift onward into a double-rainbow dusk—never touching the watcher.
+            </p>
+            <div class="intro-actions">
+              <button id="btn-begin-sound" class="btn-primary" type="button">
+                <span class="btn-icon">▶</span>
+                <span>Begin Film with Spatial Sound</span>
+              </button>
+              <button id="btn-begin-muted" class="btn-secondary" type="button">
+                Watch Muted
+              </button>
+            </div>
+            <div class="intro-hints">
+              <span><strong>Space</strong> Play / Pause</span>
+              <span><strong>1–5</strong> Jump to Act</span>
+              <span><strong>C</strong> Director / Free Orbit Cam</span>
+              <span><strong>M</strong> Mute</span>
+              <span><strong>H</strong> Hide HUD</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bottom Director Timeline & Controls -->
+        <nav id="control-bar" class="hud-fade" aria-label="Film timeline and controls">
+          <div class="act-markers" id="act-markers">
+            <button type="button" class="act-chip active" data-time="0.02">
+              <span class="act-num">I</span> Golden Dusk
+            </button>
+            <button type="button" class="act-chip" data-time="0.20">
+              <span class="act-num">II</span> Shelf Wall Approaches
+            </button>
+            <button type="button" class="act-chip" data-time="0.41">
+              <span class="act-num">III</span> Outer Eyewall Fury
+            </button>
+            <button type="button" class="act-chip" data-time="0.58">
+              <span class="act-num">IV</span> Inside The Eye
+            </button>
+            <button type="button" class="act-chip" data-time="0.79">
+              <span class="act-num">V</span> Storm Passing Away
+            </button>
+          </div>
+
+          <div class="transport-row">
+            <button id="btn-play" class="icon-btn" type="button" title="Play / Pause (Space)" aria-label="Play or Pause">
+              ❚❚
+            </button>
+
+            <div class="scrubber-wrap">
+              <input
+                id="timeline-slider"
+                type="range"
+                min="0"
+                max="1000"
+                value="0"
+                step="1"
+                aria-label="Storm progression timeline"
+              />
+              <div class="scrubber-fill" id="scrubber-fill"></div>
+            </div>
+
+            <span id="time-readout" class="time-readout">00:00 / 02:15</span>
+
+            <button id="btn-camera" class="pill-btn" type="button" title="Toggle Director / Free Camera (C)">
+              Director Cam
+            </button>
+
+            <button id="btn-audio" class="pill-btn" type="button" title="Toggle Spatial Audio (M)">
+              Sound: Off
+            </button>
+
+            <button id="btn-hud" class="icon-btn" type="button" title="Hide / Show HUD (H)" aria-label="Toggle HUD">
+              ⧉
+            </button>
+
+            <button id="btn-fullscreen" class="icon-btn" type="button" title="Fullscreen (F)" aria-label="Fullscreen">
+              ⛶
+            </button>
+          </div>
+        </nav>
+      </div>
+    </main>
+
+  </body>
+</html>
