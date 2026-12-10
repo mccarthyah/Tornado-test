@@ -85,29 +85,29 @@ function buildSupercellClouds(cloudTex, rng) {
     if (u < 0.48) {
       // Tier 0: Sloped Towering Eyewall Stadium (forms the dramatic circular cathedral wall in Act IV!)
       const hFrac = rng();
-      altY = 26 + hFrac * 155; // 26m base up to 181m towering wall!
-      // Stadium flare: inner radius widens from ~96m at cloud base to ~165m at top
-      radius = 94 + hFrac * 74 + (rng() - 0.5) * 28;
+      altY = 82 + hFrac * 135; // High 82m cloud deck up to 217m towering wall so full funnel below 80m is unobstructed!
+      // Stadium flare: inner radius widens from ~96m at cloud base to ~168m at top
+      radius = 96 + hFrac * 74 + (rng() - 0.5) * 26;
       angle = rng() * Math.PI * 2;
       angSpeed = 0.085 + (1.0 - hFrac) * 0.065;
-      size = 54 + hFrac * 52 + rng() * 28;
+      size = 46 + hFrac * 48 + rng() * 24;
       shade = 0.25 + hFrac * 0.75; // Dark bruised base, sunlit ivory/gold upper stadium rim!
       tier = 0.0;
     } else if (u < 0.78) {
-      // Tier 1: Outer Turbulent Feeder Bands & Menacing Low Arcus Shelf Wall
+      // Tier 1: Outer Turbulent Feeder Bands & Menacing Arcus Shelf Wall (elevated cleanly at 76m+ ceiling!)
       const bandIdx = i % 3;
       const spiralProg = rng();
       angle = (bandIdx * Math.PI * 2) / 3 + spiralProg * 2.4 + (rng() - 0.5) * 0.45;
       radius = 135 + spiralProg * 215 + (rng() - 0.5) * 35;
-      altY = 20 + spiralProg * 48 + rng() * 26;
+      altY = 76 + spiralProg * 42 + rng() * 22;
       angSpeed = 0.055;
-      size = 68 + rng() * 58;
-      shade = 0.12 + (altY / 110) * 0.45;
+      size = 54 + rng() * 44;
+      shade = 0.12 + ((altY - 60) / 110) * 0.45;
       tier = 1.0;
     } else {
       // Tier 2: Vast High Anvil Canopy (leaves central r < 118m open for the clear Eye!)
       radius = 128 + rng() * 290;
-      altY = 128 + rng() * 68;
+      altY = 142 + rng() * 68;
       angle = rng() * Math.PI * 2;
       angSpeed = 0.032;
       size = 95 + rng() * 75;
@@ -135,6 +135,8 @@ function buildSupercellClouds(cloudTex, rng) {
     uMap: { value: cloudTex },
     uTime: { value: 0 },
     uStormCenter: { value: new THREE.Vector3(-250, 0, -140) },
+    uFunnelPos: { value: new THREE.Vector2(-108, -108) },
+    uFunnelVis: { value: 0 },
     uEyeFactor: { value: 0 },
     uStormPresence: { value: 0 },
     uClearingGlow: { value: 0 },
@@ -200,6 +202,8 @@ function buildSupercellClouds(cloudTex, rng) {
     `,
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap;
+      uniform vec2 uFunnelPos;
+      uniform float uFunnelVis;
       uniform float uEyeFactor;
       uniform float uStormPresence;
       uniform float uClearingGlow;
@@ -239,10 +243,15 @@ function buildSupercellClouds(cloudTex, rng) {
         float localFlash = exp(-dLight * 0.0085) * uLightningFlash;
         col += vec3(0.65, 0.82, 1.0) * (localFlash * 1.65 + uLightningFlash * 0.18);
 
-        // Soft distance & base opacity
+        // Soft distance & base opacity, plus clean sightline window below cloud deck (y < 68m) around the funnel!
         float dist = length(vWorldPos - cameraPosition);
         float distAlpha = smoothstep(780.0, 420.0, dist) * 0.55 + 0.45;
-        float alpha = tex.a * 0.44 * distAlpha * (0.38 + uStormPresence * 0.62 + uClearingGlow * 0.25);
+        float funnelClear = mix(
+          1.0,
+          smoothstep(52.0, 74.0, vWorldPos.y),
+          uFunnelVis * smoothstep(85.0, 32.0, length(vWorldPos.xz - uFunnelPos))
+        );
+        float alpha = tex.a * 0.44 * distAlpha * funnelClear * (0.38 + uStormPresence * 0.62 + uClearingGlow * 0.25);
 
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.82));
       }
@@ -258,6 +267,8 @@ function buildSupercellClouds(cloudTex, rng) {
     update(state, elapsed, lightningInfo) {
       uniforms.uTime.value = elapsed;
       uniforms.uStormCenter.value.set(state.stormCenterX, 0, state.stormCenterZ);
+      uniforms.uFunnelPos.value.set(state.funnelX, state.funnelZ);
+      uniforms.uFunnelVis.value = state.funnelVisibility;
       uniforms.uEyeFactor.value = state.eyeFactor;
       uniforms.uStormPresence.value = state.stormPresence;
       uniforms.uClearingGlow.value = state.clearingGlow;
@@ -352,24 +363,42 @@ function buildGodRays() {
 }
 
 /**
- * Twisting Mesocyclone Funnel & Ground Dust Collar on the far northern plain (z ~ -118).
- * Gives unmistakable tornado/supercell drama on the horizon while clearly sparing the village & bystander!
+ * Twisting Mesocyclone Funnel, Rotating Wall-Cloud Collar & Ground Dust Vortex on the far northern plain (z ~ -108).
+ * Sculpted with a realistic curved horn profile (broad mesocyclone collar at y=74m tapering to a sinuous rope/trunk
+ * touching down inside a violent ground dust-collar), rendered with crisp backlit rim-contrast so the ENTIRE funnel
+ * cloud reads unmistakably from ground touchdown to cloud ceiling!
  */
 function buildTornadoVortex(puffTex, rng) {
   const group = new THREE.Group();
 
-  // Twisted stacked-ring funnel mesh with custom swirling cloud-band shader
-  const radialSegs = 36;
-  const heightSegs = 44;
+  const radialSegs = 44;
+  const heightSegs = 64;
   const height = 74;
-  const funnelGeo = new THREE.CylinderGeometry(17.5, 2.3, height, radialSegs, heightSegs, true);
+  const funnelGeo = new THREE.CylinderGeometry(1.0, 1.0, height, radialSegs, heightSegs, true);
   funnelGeo.translate(0, height * 0.5, 0);
+
+  // Sculpt realistic curved trumpet/horn tornado profile directly into vertex XZ radius:
+  // Tight 2.4m touchdown core -> graceful 5.5m mid-trunk -> dramatic 25m flaring mesocyclone wall-cloud mouth at top!
+  const pos = funnelGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const h = clamp(y / height, 0, 1);
+    const flare =
+      2.35 +
+      Math.pow(h, 1.65) * 9.5 +
+      Math.pow(Math.max(0, (h - 0.62) / 0.38), 2.2) * 15.5 +
+      Math.pow(1.0 - Math.min(1.0, h / 0.14), 2.0) * 2.2; // subtle ground debris foot flare
+    pos.setX(i, pos.getX(i) * flare);
+    pos.setZ(i, pos.getZ(i) * flare);
+  }
+  funnelGeo.computeVertexNormals();
 
   const funnelUniforms = {
     uTime: { value: 0 },
     uVisibility: { value: 0 },
     uFlash: { value: 0 },
-    uSunColor: { value: new THREE.Color('#ffb86c') }
+    uSunColor: { value: new THREE.Color('#ffb86c') },
+    uHorizonColor: { value: new THREE.Color('#394b63') }
   };
 
   const funnelMat = new THREE.ShaderMaterial({
@@ -384,17 +413,20 @@ function buildTornadoVortex(puffTex, rng) {
       varying vec3 vNormalW;
       varying vec3 vViewW;
 
+      float height_const() { return 74.0; }
+
       void main() {
         vUv = uv;
-        float h = uv.y; // 0 at ground, 1 at cloud base
-        // Sinuous snake-bend of the condensation funnel!
+        float h = uv.y; // 0 at ground touchdown, 1 at wall-cloud ceiling (74m)
         vec3 p = position;
-        // Funnel descends from cloud ceiling as uVisibility grows
-        float descend = mix(1.0 - uVisibility, 0.0, h);
-        p.y = mix(height_const(), p.y, clamp(uVisibility * 1.25, 0.0, 1.0));
 
-        float bendX = sin(h * 5.2 - uTime * 2.1) * (3.8 * (1.0 - h) + 1.2) + cos(uTime * 0.9) * 2.2 * (1.0 - h);
-        float bendZ = cos(h * 4.4 - uTime * 1.7) * (2.6 * (1.0 - h));
+        // Funnel descends smoothly from the wall-cloud ceiling down to the valley plain as uVisibility ramps 0 -> 1
+        float touchProgress = clamp(uVisibility * 1.25, 0.0, 1.0);
+        p.y = mix(height_const(), p.y, touchProgress);
+
+        // Iconic sinuous S-curve snake bend of a live tornado vortex!
+        float bendX = sin(h * 4.6 - uTime * 2.1) * (5.2 * (1.0 - h * 0.65)) + cos(uTime * 0.85) * 3.0 * (1.0 - h);
+        float bendZ = cos(h * 3.9 - uTime * 1.7) * (3.2 * (1.0 - h));
         p.x += bendX;
         p.z += bendZ;
 
@@ -403,69 +435,106 @@ function buildTornadoVortex(puffTex, rng) {
         vViewW = normalize(cameraPosition - wp.xyz);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
-
-      float height_const() { return 74.0; }
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform float uVisibility;
       uniform float uFlash;
       uniform vec3 uSunColor;
+      uniform vec3 uHorizonColor;
       varying vec2 vUv;
       varying vec3 vNormalW;
       varying vec3 vViewW;
 
       void main() {
         if (uVisibility < 0.01) discard;
-        // Helical cloud striations spiraling rapidly up the vortex!
-        float spiral1 = sin(vUv.x * 25.1327 + vUv.y * 26.0 - uTime * 11.5) * 0.5 + 0.5;
-        float spiral2 = cos(vUv.x * 37.6991 - vUv.y * 18.0 - uTime * 16.0) * 0.5 + 0.5;
-        float texBand = 0.48 + 0.34 * spiral1 + 0.22 * spiral2;
+        // Multi-layered helical condensation bands spiraling violently upward!
+        float spiral1 = sin(vUv.x * 25.1327 + vUv.y * 28.0 - uTime * 12.5) * 0.5 + 0.5;
+        float spiral2 = cos(vUv.x * 37.6991 - vUv.y * 20.0 - uTime * 17.5) * 0.5 + 0.5;
+        float spiral3 = sin(vUv.x * 12.5664 + vUv.y * 12.0 - uTime * 8.0) * 0.5 + 0.5;
+        float texBand = 0.52 + 0.28 * spiral1 + 0.18 * spiral2 + 0.14 * spiral3;
 
-        // Soft cylindrical edges
-        float rimSoft = pow(abs(dot(normalize(vNormalW), normalize(vViewW))), 0.85);
-        // Merge smoothly into cloud ceiling at top & dust collar at ground
-        float endFade = smoothstep(0.0, 0.10, vUv.y) * smoothstep(1.0, 0.82, vUv.y);
+        float ndv = abs(dot(normalize(vNormalW), normalize(vViewW)));
+        // Solid dense core with soft feathered silhouette edges
+        float silhouette = smoothstep(0.04, 0.42, ndv);
+        // Dramatic atmospheric silver/amber rim-backlight on the edges of the funnel cylinder so it pops against dark sky!
+        float rimGlow = pow(1.0 - ndv, 2.2) * smoothstep(0.02, 0.22, ndv);
 
-        vec3 baseCol = mix(vec3(0.09, 0.11, 0.14), vec3(0.24, 0.27, 0.32), vUv.y * texBand);
-        baseCol += uSunColor * 0.16 * (1.0 - rimSoft);
-        baseCol += vec3(0.65, 0.82, 1.0) * uFlash * 0.95;
+        // Keep full opacity from ground foot (0.02) all the way into the wall-cloud collar (0.97)
+        float endFade = smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
 
-        float alpha = rimSoft * endFade * texBand * uVisibility * 0.86;
-        gl_FragColor = vec4(baseCol, clamp(alpha, 0.0, 0.9));
+        // Earthy dust-brown base at touchdown -> dense slate-silver condensation trunk -> dark bruised mesocyclone collar
+        vec3 dustFoot = vec3(0.24, 0.19, 0.15);
+        vec3 midTrunk = mix(vec3(0.18, 0.22, 0.27), uHorizonColor * 0.85, 0.35);
+        vec3 topCollar = vec3(0.10, 0.13, 0.18);
+
+        vec3 baseCol = mix(dustFoot, midTrunk, smoothstep(0.0, 0.24, vUv.y));
+        baseCol = mix(baseCol, topCollar, smoothstep(0.68, 1.0, vUv.y));
+        baseCol *= (0.78 + 0.38 * texBand);
+
+        // Rim backlight + lightning silhouette illumination
+        baseCol += mix(vec3(0.58, 0.68, 0.80), uSunColor, 0.55) * rimGlow * 0.85;
+        baseCol += vec3(0.72, 0.86, 1.0) * uFlash * (0.75 + rimGlow * 1.2);
+
+        float alpha = silhouette * endFade * (0.78 + 0.22 * texBand) * clamp(uVisibility * 1.15, 0.0, 1.0);
+        gl_FragColor = vec4(baseCol, clamp(alpha, 0.0, 0.96));
       }
     `
   });
 
   const funnelMesh = new THREE.Mesh(funnelGeo, funnelMat);
-  funnelMesh.renderOrder = 2;
+  funnelMesh.frustumCulled = false;
+  funnelMesh.renderOrder = 3;
   group.add(funnelMesh);
 
-  // Swirling dust & outer condensation debris cloud particles around the vortex base & trunk
-  const debrisCount = 220;
+  // Rotating Wall-Cloud Pedestal Ring at y=72m + Swirling Ground Dust Collar & Outer Sheath Puffs
+  const debrisCount = 320;
   const debrisPos = new Float32Array(debrisCount * 3);
   const debrisParams = [];
   for (let i = 0; i < debrisCount; i++) {
-    const isCollar = i < 140;
-    debrisParams.push({
-      angle: rng() * Math.PI * 2,
-      radius: isCollar ? 4.5 + rng() * 14.0 : 3.5 + rng() * 11.0,
-      height: isCollar ? 0.8 + rng() * 9.5 : 8.0 + rng() * 54.0,
-      speed: (isCollar ? 3.8 : 2.6) + rng() * 2.4
-    });
+    if (i < 150) {
+      // Violent swirling ground dust & debris foot (y = 0.8 .. 12m)
+      debrisParams.push({
+        angle: rng() * Math.PI * 2,
+        radius: 3.8 + rng() * 16.5,
+        height: 0.8 + rng() * 11.5,
+        speed: 4.2 + rng() * 2.8,
+        bendScale: 1.0
+      });
+    } else if (i < 240) {
+      // Helical outer condensation sheath wisps spiraling up the trunk (y = 12 .. 64m)
+      const h = 12.0 + rng() * 52.0;
+      debrisParams.push({
+        angle: rng() * Math.PI * 2,
+        radius: 3.5 + Math.pow(h / 74, 1.6) * 11.0 + rng() * 4.5,
+        height: h,
+        speed: 3.0 + rng() * 2.2,
+        bendScale: 1.0
+      });
+    } else {
+      // Distinct Rotating Wall-Cloud Collar where the top of the funnel joins the storm ceiling (y = 66 .. 78m)
+      debrisParams.push({
+        angle: rng() * Math.PI * 2,
+        radius: 16.0 + rng() * 22.0,
+        height: 66.0 + rng() * 12.0,
+        speed: 1.6 + rng() * 1.1,
+        bendScale: 0.35
+      });
+    }
   }
   const debrisGeo = new THREE.BufferGeometry();
   debrisGeo.setAttribute('position', new THREE.BufferAttribute(debrisPos, 3));
   const debrisMat = new THREE.PointsMaterial({
     map: puffTex,
-    size: 11.0,
-    color: '#484540',
+    size: 12.5,
+    color: '#5a5650',
     transparent: true,
-    opacity: 0.35,
+    opacity: 0.44,
     depthWrite: false
   });
   const debrisPoints = new THREE.Points(debrisGeo, debrisMat);
-  debrisPoints.renderOrder = 2;
+  debrisPoints.frustumCulled = false;
+  debrisPoints.renderOrder = 3;
   group.add(debrisPoints);
 
   return {
@@ -476,25 +545,32 @@ function buildTornadoVortex(puffTex, rng) {
       if (!group.visible) return;
 
       const groundY = getTerrainHeight(state.funnelX, state.funnelZ);
-      group.position.set(state.funnelX, groundY - 1.0, state.funnelZ);
+      group.position.set(state.funnelX, groundY - 0.6, state.funnelZ);
 
       funnelUniforms.uTime.value = elapsed;
       funnelUniforms.uVisibility.value = vis;
       funnelUniforms.uFlash.value = flashInfo.intensity;
       funnelUniforms.uSunColor.value.copy(state.sunColor);
+      funnelUniforms.uHorizonColor.value.copy(state.horizonColor);
 
       const posAttr = debrisGeo.attributes.position;
+      const touchProgress = clamp(vis * 1.25, 0.0, 1.0);
       for (let i = 0; i < debrisCount; i++) {
         const p = debrisParams[i];
         p.angle += p.speed * dt;
-        const hFrac = p.height / 74.0;
-        const bendX = Math.sin(hFrac * 5.2 - elapsed * 2.1) * (3.8 * (1 - hFrac) + 1.2);
+        const hFrac = clamp(p.height / 74.0, 0, 1);
+        const bendX =
+          (Math.sin(hFrac * 4.6 - elapsed * 2.1) * (5.2 * (1 - hFrac * 0.65)) +
+            Math.cos(elapsed * 0.85) * 3.0 * (1 - hFrac)) *
+          p.bendScale;
+        const bendZ = Math.cos(hFrac * 3.9 - elapsed * 1.7) * (3.2 * (1 - hFrac)) * p.bendScale;
         const rx = Math.cos(p.angle) * p.radius + bendX;
-        const rz = Math.sin(p.angle) * p.radius;
-        posAttr.setXYZ(i, rx, p.height * clamp(vis * 1.2, 0.2, 1.0), rz);
+        const rz = Math.sin(p.angle) * p.radius + bendZ;
+        const ry = lerp(74.0, p.height, touchProgress);
+        posAttr.setXYZ(i, rx, ry, rz);
       }
       posAttr.needsUpdate = true;
-      debrisMat.opacity = vis * 0.36;
+      debrisMat.opacity = clamp(vis * 0.48, 0, 0.52);
     }
   };
 }
