@@ -20,34 +20,53 @@ export function createVillage(textures) {
   const group = new THREE.Group();
   const rng = createRng(88421);
 
-  // Shared architectural materials
+  // Shared physically based architectural materials (with normal + roughness + IBL reflections!)
   const plasterMat = new THREE.MeshStandardMaterial({
     map: textures.plasterWall,
+    normalMap: textures.plasterNormal || null,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: textures.plasterRoughness || null,
     roughness: 0.88,
     metalness: 0.02
   });
 
   const stoneMat = new THREE.MeshStandardMaterial({
-    color: '#6e685f',
-    roughness: 0.92,
-    metalness: 0.05
+    map: textures.stoneWall || null,
+    normalMap: textures.stoneWallNormal || null,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughnessMap: textures.stoneWallRoughness || null,
+    color: '#b8b0a4',
+    roughness: 0.90,
+    metalness: 0.04
   });
 
   const timberMat = new THREE.MeshStandardMaterial({
-    color: '#3a281d',
-    roughness: 0.86
+    map: textures.timberWood || null,
+    normalMap: textures.timberNormal || null,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: textures.timberRoughness || null,
+    color: '#9e8268',
+    roughness: 0.86,
+    metalness: 0.03
   });
 
   const roofMat = new THREE.MeshStandardMaterial({
     map: textures.roofShingle,
-    roughness: 0.78,
-    metalness: 0.06
+    normalMap: textures.roofShingleNormal || null,
+    normalScale: new THREE.Vector2(1.25, 1.25),
+    roughnessMap: textures.roofShingleRoughness || null,
+    roughness: 0.74,
+    metalness: 0.05
   });
 
   const slateRoofMat = new THREE.MeshStandardMaterial({
-    color: '#2e3640',
-    roughness: 0.68,
-    metalness: 0.12
+    map: textures.slateRoof || null,
+    normalMap: textures.slateRoofNormal || null,
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    roughnessMap: textures.slateRoofRoughness || null,
+    color: '#96a2b2',
+    roughness: 0.56,
+    metalness: 0.14
   });
 
   // Emissive warm amber window & lantern material (dynamically brightens as storm darkens the sky!)
@@ -81,7 +100,7 @@ export function createVillage(textures) {
   const windmill = buildWindmill(
     millX,
     millZ,
-    { plasterMat, stoneMat, timberMat, roofMat, windowMat }
+    { plasterMat, stoneMat, timberMat, roofMat, windowMat, fabricNormal: textures.fabricNormal, fabricRoughness: textures.fabricRoughness }
   );
   group.add(windmill.group);
 
@@ -135,8 +154,11 @@ export function createVillage(textures) {
   group.add(chimneySmoke.points);
 
   // 7. Wind-swaying Trees (Poplars, Oaks & Cypresses along hedgerows, stream & village)
-  const trees = buildTrees(rng);
+  const trees = buildTrees(rng, textures);
   group.add(trees.group);
+
+  // 8. Harvest Hay-Bales & Rustic Wooden Farm Carts scattered across the valley parcels!
+  group.add(buildHarvestProps(rng, timberMat, stoneMat));
 
   return {
     group,
@@ -182,7 +204,7 @@ function buildCottage(spec, mats) {
   body.receiveShadow = true;
   g.add(body);
 
-  // Half-timber corner posts & cross-beam
+  // Half-timber corner posts, horizontal plates, diagonal braces & wooden front door
   const postGeo = new THREE.BoxGeometry(0.18, h + 0.05, 0.18);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
@@ -191,8 +213,19 @@ function buildCottage(spec, mats) {
       g.add(post);
     }
   }
+  const beamFront = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.14, 0.14), mats.timberMat);
+  beamFront.position.set(0, 0.7 + h * 0.96, d * 0.5 + 0.01);
+  g.add(beamFront);
+  const midBelt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.10, 0.11, 0.12), mats.timberMat);
+  midBelt.position.set(0, 0.7 + h * 0.34, d * 0.5 + 0.01);
+  g.add(midBelt);
 
-  // Pitched gable roof (extruded prism)
+  // Arched plank door facing front
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.72, 0.08), mats.timberMat);
+  door.position.set(0, 0.7 + 0.86, d * 0.5 + 0.02);
+  g.add(door);
+
+  // Pitched gable roof (extruded prism) + clay ridge-beam cap
   const roofH = h * 0.68;
   const roofShape = new THREE.Shape();
   const overhang = 0.42;
@@ -213,19 +246,39 @@ function buildCottage(spec, mats) {
   roof.receiveShadow = true;
   g.add(roof);
 
-  // Glowing cottage windows on front, back, and sides
+  const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(w + overhang * 2 + 0.08, 0.16, 0.22), mats.roofMat);
+  ridgeCap.position.set(0, 0.7 + h + roofH, 0);
+  g.add(ridgeCap);
+
+  // Glowing cottage windows with muntin mullions & shutters on front, back, and sides
   const winGeo = new THREE.PlaneGeometry(0.68, 0.82);
+  const shutterGeo = new THREE.BoxGeometry(0.24, 0.86, 0.05);
+  const mullionV = new THREE.BoxGeometry(0.05, 0.84, 0.05);
+  const mullionH = new THREE.BoxGeometry(0.70, 0.05, 0.05);
   const winPositions = [
-    { x: -w * 0.24, y: 0.7 + h * 0.54, z: d * 0.5 + 0.02, ry: 0 },
-    { x: w * 0.24, y: 0.7 + h * 0.54, z: d * 0.5 + 0.02, ry: 0 },
-    { x: -w * 0.22, y: 0.7 + h * 0.54, z: -(d * 0.5 + 0.02), ry: Math.PI },
-    { x: w * 0.5 + 0.02, y: 0.7 + h * 0.54, z: 0, ry: Math.PI * 0.5 }
+    { x: -w * 0.27, y: 0.7 + h * 0.58, z: d * 0.5 + 0.02, ry: 0, shutters: true },
+    { x: w * 0.27, y: 0.7 + h * 0.58, z: d * 0.5 + 0.02, ry: 0, shutters: true },
+    { x: -w * 0.22, y: 0.7 + h * 0.58, z: -(d * 0.5 + 0.02), ry: Math.PI, shutters: false },
+    { x: w * 0.5 + 0.02, y: 0.7 + h * 0.58, z: 0, ry: Math.PI * 0.5, shutters: false }
   ];
   for (const wp of winPositions) {
+    const winGroup = new THREE.Group();
+    winGroup.position.set(wp.x, wp.y, wp.z);
+    winGroup.rotation.y = wp.ry;
+
     const wm = new THREE.Mesh(winGeo, mats.windowMat);
-    wm.position.set(wp.x, wp.y, wp.z);
-    wm.rotation.y = wp.ry;
-    g.add(wm);
+    winGroup.add(wm);
+    winGroup.add(new THREE.Mesh(mullionV, mats.timberMat));
+    winGroup.add(new THREE.Mesh(mullionH, mats.timberMat));
+
+    if (wp.shutters) {
+      for (const side of [-1, 1]) {
+        const sh = new THREE.Mesh(shutterGeo, mats.timberMat);
+        sh.position.set(side * 0.48, 0, 0.02);
+        winGroup.add(sh);
+      }
+    }
+    g.add(winGroup);
   }
 
   // Stone chimney
@@ -343,7 +396,10 @@ function buildWindmill(x, z, mats) {
   hub.add(axle);
 
   const sailClothMat = new THREE.MeshStandardMaterial({
-    color: '#e5dac3',
+    color: '#e6dcc5',
+    normalMap: mats.fabricNormal || null,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughnessMap: mats.fabricRoughness || null,
     roughness: 0.85,
     side: THREE.DoubleSide
   });
@@ -356,6 +412,14 @@ function buildWindmill(x, z, mats) {
     spar.position.y = 3.6;
     spar.castShadow = true;
     armGroup.add(spar);
+
+    // Wooden lattice cross-rungs along each sail arm
+    for (let r = 0; r < 6; r++) {
+      const rung = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.06), mats.timberMat);
+      rung.position.set(0.68, 1.6 + r * 0.96, 0.02);
+      rung.rotation.y = 0.18;
+      armGroup.add(rung);
+    }
 
     const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 5.8), sailClothMat);
     sail.position.set(0.75, 4.1, 0.04);
@@ -544,27 +608,40 @@ function buildChimneySmoke(sources, puffTex) {
   };
 }
 
-function buildTrees(rng) {
+function buildTrees(rng, textures) {
   const group = new THREE.Group();
   const maxTrees = 185;
 
-  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.32, 2.4, 6);
-  trunkGeo.translate(0, 1.2, 0);
+  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.34, 2.5, 7);
+  trunkGeo.translate(0, 1.25, 0);
 
-  // Lush layered foliage crown (merged 2 icosahedrons)
-  const crownGeo = new THREE.IcosahedronGeometry(2.1, 1);
-  crownGeo.scale(1.0, 1.45, 1.0);
-  crownGeo.translate(0, 3.6, 0);
+  // Sculpted organic foliage crown with irregular botanical lobes
+  const crownGeo = new THREE.IcosahedronGeometry(2.15, 2);
+  const cPos = crownGeo.attributes.position;
+  for (let i = 0; i < cPos.count; i++) {
+    const vx = cPos.getX(i);
+    const vy = cPos.getY(i);
+    const vz = cPos.getZ(i);
+    const lobe = 0.84 + 0.28 * Math.sin(vx * 1.9 + vy * 1.4) * Math.cos(vz * 1.8 - vy * 1.1);
+    cPos.setXYZ(i, vx * lobe, vy * 1.42 * lobe + 3.6, vz * lobe);
+  }
+  crownGeo.computeVertexNormals();
 
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#3b2b1e', roughness: 0.92 });
+  const trunkMat = new THREE.MeshStandardMaterial({
+    map: textures?.timberWood || null,
+    normalMap: textures?.timberNormal || null,
+    color: '#6b5340',
+    roughness: 0.92
+  });
   const crownUniforms = {
     uTime: { value: 0 },
     uWind: { value: 0.25 }
   };
 
   const crownMat = new THREE.MeshStandardMaterial({
-    color: '#344726',
-    roughness: 0.86
+    map: textures?.foliageLeaf || null,
+    color: '#9db580',
+    roughness: 0.84
   });
 
   crownMat.onBeforeCompile = (shader) => {
@@ -636,7 +713,7 @@ function buildTrees(rng) {
     crownInst.setMatrixAt(placed, dummy.matrix);
 
     // Subtle autumn/evening olive-gold foliage variation
-    colorTmp.setHSL(0.24 + (rng() - 0.5) * 0.06, 0.32 + rng() * 0.15, 0.22 + rng() * 0.12);
+    colorTmp.setHSL(0.24 + (rng() - 0.5) * 0.06, 0.35 + rng() * 0.16, 0.44 + rng() * 0.18);
     crownInst.setColorAt(placed, colorTmp);
 
     placed++;
@@ -658,4 +735,108 @@ function buildTrees(rng) {
       crownUniforms.uWind.value = state.windStrength * (1.0 - state.eyeFactor * 0.78);
     }
   };
+}
+
+/**
+ * Rolled Golden Harvest Hay-Bales & Rustic Wooden Farm Carts scattered across the valley fields!
+ */
+function buildHarvestProps(rng, timberMat, stoneMat) {
+  const g = new THREE.Group();
+
+  const hayMat = new THREE.MeshStandardMaterial({
+    color: '#c69844',
+    roughness: 0.94,
+    metalness: 0.01
+  });
+
+  const baleGeo = new THREE.CylinderGeometry(0.76, 0.76, 1.38, 16);
+  baleGeo.rotateZ(Math.PI * 0.5);
+
+  const baleCoords = [
+    [-22.5, -18.0, 0.4], [-25.0, -21.5, 1.1], [-19.2, -34.0, -0.3],
+    [18.5, -22.0, 0.8], [24.2, -28.5, -0.5], [31.0, -44.0, 0.2],
+    [-34.0, -46.0, 1.3], [-41.0, -52.0, -0.6], [28.0, -56.0, 0.9],
+    [-12.0, -44.5, 0.5], [14.5, -38.0, -0.8], [-28.0, -72.0, 0.3],
+    [35.0, -70.0, -0.4], [-46.0, -32.0, 0.7], [42.0, -34.0, 1.2],
+    [-8.5, 12.5, 0.6], [15.5, 16.0, -0.4]
+  ];
+
+  for (const [bx, bz, rot] of baleCoords) {
+    const by = getTerrainHeight(bx, bz);
+    const bale = new THREE.Mesh(baleGeo, hayMat);
+    bale.position.set(bx, by + 0.68, bz);
+    bale.rotation.y = rot;
+    bale.castShadow = true;
+    bale.receiveShadow = true;
+    g.add(bale);
+  }
+
+  // Two rustic wooden harvest carts parked beside the shepherd's hut & grain barn
+  const cartSpots = [
+    { x: -11.2, z: -24.8, ry: 0.55 },
+    { x: -13.5, z: -76.5, ry: -0.42 }
+  ];
+  for (const cs of cartSpots) {
+    const cart = new THREE.Group();
+    const cy = getTerrainHeight(cs.x, cs.z);
+    cart.position.set(cs.x, cy, cs.z);
+    cart.rotation.y = cs.ry;
+
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.55, 2.35), timberMat);
+    bed.position.y = 0.78;
+    bed.castShadow = true;
+    cart.add(bed);
+
+    // Loaded golden hay mound inside cart
+    const load = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), hayMat);
+    load.scale.set(0.95, 0.62, 1.38);
+    load.position.y = 1.12;
+    cart.add(load);
+
+    // Spoked wooden wheels
+    for (const sx of [-0.78, 0.78]) {
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.055, 8, 16), timberMat);
+      wheel.rotation.y = Math.PI * 0.5;
+      wheel.position.set(sx, 0.54, 0);
+      wheel.castShadow = true;
+      cart.add(wheel);
+    }
+
+    // Shafts resting forward on ground
+    for (const sx of [-0.45, 0.45]) {
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.45, 6), timberMat);
+      shaft.rotation.x = Math.PI * 0.42;
+      shaft.position.set(sx, 0.46, 1.65);
+      cart.add(shaft);
+    }
+    g.add(cart);
+  }
+
+  // Stone village well on the green commons near the church
+  const wx = 1.2;
+  const wz = -63.5;
+  const wy = getTerrainHeight(wx, wz);
+  const well = new THREE.Group();
+  well.position.set(wx, wy, wz);
+  const wellWall = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.84, 0.85, 14, 1, true), stoneMat);
+  wellWall.position.y = 0.42;
+  wellWall.castShadow = true;
+  well.add(wellWall);
+  const wellRim = new THREE.Mesh(new THREE.TorusGeometry(0.80, 0.09, 8, 16), stoneMat);
+  wellRim.rotation.x = Math.PI * 0.5;
+  wellRim.position.y = 0.85;
+  well.add(wellRim);
+  for (const sx of [-0.68, 0.68]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.35, 0.1), timberMat);
+    p.position.set(sx, 1.45, 0);
+    well.add(p);
+  }
+  const wellRoof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.68, 4), timberMat);
+  wellRoof.rotation.y = Math.PI * 0.25;
+  wellRoof.position.y = 2.38;
+  wellRoof.castShadow = true;
+  well.add(wellRoof);
+  g.add(well);
+
+  return g;
 }

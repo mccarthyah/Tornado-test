@@ -13,7 +13,7 @@ import {
  * golden wheat-stubble earth, winding country dirt lane, meadow grass, far indigo hills,
  * and wet-earth sheen when rain dampens the valley, plus the reflective meadow creek.
  */
-export function createTerrain() {
+export function createTerrain(textures) {
   const group = new THREE.Group();
 
   const width = 4200;
@@ -85,8 +85,13 @@ export function createTerrain() {
 
   const terrainMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.9,
-    metalness: 0.04
+    map: textures?.groundMicro || null,
+    normalMap: textures?.groundNormal || null,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: textures?.groundRoughness || null,
+    roughness: 0.92,
+    metalness: 0.04,
+    envMapIntensity: 0.55
   });
 
   // Inject cloud shadow & storm wetness darkening on the valley floor while keeping sanctuary ridge dry!
@@ -143,13 +148,20 @@ export function createTerrain() {
 
          // Keep the bystander's foreground sanctuary ridge (z > 28) untouched & dry
          float valleyWet = uWetness * smoothstep(32.0, 5.0, vWorldPosTerrain.z);
-         diffuseColor.rgb *= totalShade * mix(1.0, 0.74, valleyWet);`
+         float puddleNoise = sin(vWorldPosTerrain.x * 0.35 + sin(vWorldPosTerrain.z * 0.28) * 1.6) * cos(vWorldPosTerrain.z * 0.42 - vWorldPosTerrain.x * 0.18);
+         float roadMaskFrag = smoothstep(3.8, 1.1, abs(vWorldPosTerrain.x - (sin(vWorldPosTerrain.z * 0.024) * 14.0 - vWorldPosTerrain.z * 0.06)));
+         float puddleMask = valleyWet * smoothstep(0.32, 0.78, puddleNoise * 0.5 + 0.5 + roadMaskFrag * 0.32);
+         diffuseColor.rgb *= totalShade * mix(1.0, 0.66, valleyWet) * mix(1.0, 0.72, puddleMask);`
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
          float valleyWetR = uWetness * smoothstep(32.0, 5.0, vWorldPosTerrain.z);
-         roughnessFactor = mix(roughnessFactor, 0.34, valleyWetR);`
+         float puddleNoiseR = sin(vWorldPosTerrain.x * 0.35 + sin(vWorldPosTerrain.z * 0.28) * 1.6) * cos(vWorldPosTerrain.z * 0.42 - vWorldPosTerrain.x * 0.18);
+         float roadMaskR = smoothstep(3.8, 1.1, abs(vWorldPosTerrain.x - (sin(vWorldPosTerrain.z * 0.024) * 14.0 - vWorldPosTerrain.z * 0.06)));
+         float puddleMaskR = valleyWetR * smoothstep(0.32, 0.78, puddleNoiseR * 0.5 + 0.5 + roadMaskR * 0.32);
+         roughnessFactor = mix(roughnessFactor, 0.34, valleyWetR);
+         roughnessFactor = mix(roughnessFactor, 0.07, puddleMaskR);`
       );
   };
 
@@ -223,7 +235,9 @@ function buildMeadowStream() {
   const uniforms = {
     uTime: { value: 0 },
     uSkyColor: { value: new THREE.Color('#f09c52') },
+    uZenithColor: { value: new THREE.Color('#203b66') },
     uSunColor: { value: new THREE.Color('#ffb86c') },
+    uSunDir: { value: new THREE.Vector3(-0.9, 0.16, -0.35).normalize() },
     uWind: { value: 0.25 }
   };
 
@@ -243,24 +257,45 @@ function buildMeadowStream() {
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform vec3 uSkyColor;
+      uniform vec3 uZenithColor;
       uniform vec3 uSunColor;
+      uniform vec3 uSunDir;
       uniform float uWind;
       varying vec2 vUv;
       varying vec3 vWorldPos;
 
       void main() {
         float edgeFade = sin(vUv.x * 3.14159);
-        float ripple = sin(vUv.y * 9.0 - uTime * (2.2 + uWind * 4.0) + sin(vUv.x * 8.0)) * 0.5 + 0.5;
-        float ripple2 = cos(vUv.y * 15.0 + uTime * 1.7 - vUv.x * 6.0) * 0.5 + 0.5;
-        float spec = pow(ripple * ripple2, 4.0);
+        float flow = uTime * (1.8 + uWind * 3.2);
 
-        vec3 deepWater = vec3(0.06, 0.10, 0.14);
-        vec3 col = mix(deepWater, uSkyColor * 0.85, 0.52);
-        col += uSunColor * spec * 0.65;
+        // Dual normal-perturbed capillary water waves
+        float w1 = sin(vUv.y * 11.0 - flow + sin(vUv.x * 9.0) * 1.4);
+        float w2 = cos(vUv.y * 19.0 + flow * 0.72 - vUv.x * 11.0);
+        float w3 = sin(vUv.y * 34.0 - flow * 1.45 + vUv.x * 15.0) * 0.5;
+        vec3 waterNormal = normalize(vec3((w1 - w2) * (0.08 + uWind * 0.06), 1.0, (w2 + w3) * (0.08 + uWind * 0.06)));
 
-        // Distance fade
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        // Schlick Fresnel reflection (F0 = 0.02 for clear water)
+        float ndv = clamp(dot(waterNormal, viewDir), 0.0, 1.0);
+        float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 4.5);
+
+        vec3 reflDir = reflect(-viewDir, waterNormal);
+        vec3 skyRefl = mix(uSkyColor, uZenithColor, clamp(reflDir.y * 1.5, 0.0, 1.0));
+        float sunSpec = pow(max(dot(reflDir, normalize(uSunDir)), 0.0), 64.0);
+
+        vec3 shallowBed = vec3(0.08, 0.09, 0.07);
+        vec3 deepWater = vec3(0.03, 0.06, 0.08);
+        vec3 bedCol = mix(shallowBed, deepWater, edgeFade);
+
+        vec3 col = mix(bedCol, skyRefl * 1.08, clamp(fresnel * 1.25, 0.18, 0.94));
+        col += uSunColor * sunSpec * 1.85;
+
+        // Subtle bank foam threads
+        float bankFoam = smoothstep(0.22, 0.04, edgeFade) * (0.5 + 0.5 * sin(vUv.y * 24.0 - flow * 1.6));
+        col += vec3(0.75, 0.78, 0.82) * bankFoam * 0.16;
+
         float distFade = smoothstep(-145.0, -105.0, vWorldPos.z) * smoothstep(18.0, 6.0, vWorldPos.z);
-        gl_FragColor = vec4(col, edgeFade * 0.82 * distFade);
+        gl_FragColor = vec4(col, smoothstep(0.0, 0.16, edgeFade) * 0.90 * distFade);
       }
     `
   });
@@ -271,7 +306,15 @@ function buildMeadowStream() {
     update(state, elapsed) {
       uniforms.uTime.value = elapsed;
       uniforms.uSkyColor.value.copy(state.horizonColor);
+      uniforms.uZenithColor.value.copy(state.zenithColor);
       uniforms.uSunColor.value.copy(state.sunColor);
+      const elevRad = THREE.MathUtils.degToRad(state.sunElevationDeg);
+      const azimRad = THREE.MathUtils.degToRad(state.sunAzimuthDeg);
+      uniforms.uSunDir.value.set(
+        Math.cos(elevRad) * Math.sin(azimRad),
+        Math.sin(elevRad),
+        Math.cos(elevRad) * Math.cos(azimRad)
+      ).normalize();
       uniforms.uWind.value = state.windStrength;
     }
   };

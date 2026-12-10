@@ -18,10 +18,14 @@ export function createBystander(textures) {
   const groundY = getTerrainHeight(bx, bz);
   root.position.set(bx, groundY, bz);
 
-  // 1. Rocky Sanctuary Outcrop & Low Dry-Stone Wall
+  // 1. Rocky Sanctuary Outcrop & Low Dry-Stone Wall (PBR coursed limestone masonry!)
   const stoneMat = new THREE.MeshStandardMaterial({
-    color: '#676055',
-    roughness: 0.93,
+    map: textures.stoneWall || null,
+    normalMap: textures.stoneWallNormal || null,
+    normalScale: new THREE.Vector2(1.25, 1.25),
+    roughnessMap: textures.stoneWallRoughness || null,
+    color: '#b5ada0',
+    roughness: 0.90,
     metalness: 0.04
   });
 
@@ -102,29 +106,42 @@ export function createBystander(textures) {
 
   const coatMat = new THREE.MeshStandardMaterial({
     color: '#2b313a',
-    roughness: 0.82,
-    metalness: 0.06
+    normalMap: textures.fabricNormal || null,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: textures.fabricRoughness || null,
+    roughness: 0.84,
+    metalness: 0.05
   });
   const scarfMat = new THREE.MeshStandardMaterial({
-    color: '#9e472a', // Warm rust-ochre scarf catching golden light
-    roughness: 0.85,
+    color: '#a34829', // Warm rust-ochre woven wool scarf catching golden light
+    normalMap: textures.fabricNormal || null,
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    roughnessMap: textures.fabricRoughness || null,
+    roughness: 0.86,
     side: THREE.DoubleSide
   });
   const trouserMat = new THREE.MeshStandardMaterial({
     color: '#23201d',
+    normalMap: textures.fabricNormal || null,
+    normalScale: new THREE.Vector2(0.65, 0.65),
     roughness: 0.88
   });
   const bootMat = new THREE.MeshStandardMaterial({
-    color: '#2c1d13',
-    roughness: 0.68
+    color: '#2d1d12',
+    normalMap: textures.plasterNormal || null,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    roughness: 0.52,
+    metalness: 0.08
   });
   const skinMat = new THREE.MeshStandardMaterial({
     color: '#cfa182',
-    roughness: 0.72
+    roughness: 0.68
   });
   const hatMat = new THREE.MeshStandardMaterial({
-    color: '#32261d',
-    roughness: 0.85
+    color: '#34271d',
+    normalMap: textures.fabricNormal || null,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughness: 0.84
   });
 
   // Boots & Legs (planted confidently shoulder-width apart)

@@ -246,11 +246,18 @@ export function createWheatFields(textures) {
     `
   });
 
+  const rootGroup = new THREE.Group();
   const mesh = new THREE.Mesh(instGeo, mat);
   mesh.frustumCulled = false;
+  rootGroup.add(mesh);
+
+  // Add 8,500 GPU-instanced Wildflower & Meadow Fescue Clusters (field poppies, daisies & cornflowers)
+  // along road verges, stream banks, and the foreground sanctuary ridge!
+  const wildflowerMesh = buildWildflowerVerges(textures.wildflowerCluster, uniforms);
+  if (wildflowerMesh) rootGroup.add(wildflowerMesh);
 
   return {
-    mesh,
+    mesh: rootGroup,
     count,
     update(state, elapsed, lightningFlash) {
       uniforms.uTime.value = elapsed;
@@ -283,11 +290,153 @@ export function createWheatFields(textures) {
   };
 }
 
-function buildCrossedWheatGeometry() {
-  const segsY = 4;
-  const width = 0.28;
-  const height = 1.32;
+function buildWildflowerVerges(flowerTex, sharedUniforms) {
+  if (!flowerTex) return null;
+  const rng = createRng(55029);
+  const maxFlowers = 8500;
+  const baseGeo = buildCrossedCardGeometry(0.46, 0.72, 3);
 
+  const instGeo = new THREE.InstancedBufferGeometry();
+  instGeo.index = baseGeo.index;
+  instGeo.attributes.position = baseGeo.attributes.position;
+  instGeo.attributes.uv = baseGeo.attributes.uv;
+  instGeo.attributes.normal = baseGeo.attributes.normal;
+
+  const offsets = new Float32Array(maxFlowers * 3);
+  const scalesAndRot = new Float32Array(maxFlowers * 4);
+  let placed = 0;
+
+  for (let i = 0; i < maxFlowers * 2.5 && placed < maxFlowers; i++) {
+    const mode = rng();
+    let x, z;
+    if (mode < 0.42) {
+      // Winding dirt-lane verges from foreground ridge (+46) down to village (-55)
+      z = -55 + rng() * 101;
+      const side = rng() > 0.5 ? 1 : -1;
+      x = roadCenterX(z) + side * (2.1 + rng() * 2.4);
+    } else if (mode < 0.78) {
+      // Lush meadow stream banks
+      z = -105 + rng() * 122;
+      const side = rng() > 0.5 ? 1 : -1;
+      x = streamCenterX(z) + side * (2.7 + rng() * 4.4);
+    } else {
+      // Foreground sanctuary ridge grassy slopes around the bystander (leaving stone pad clear)
+      x = (rng() - 0.5) * 44;
+      z = 30 + rng() * 18;
+      if (Math.hypot(x - 2.1, z - 43.2) < 3.2) continue;
+    }
+
+    const y = getTerrainHeight(x, z);
+    offsets[placed * 3] = x;
+    offsets[placed * 3 + 1] = y - 0.05;
+    offsets[placed * 3 + 2] = z;
+
+    scalesAndRot[placed * 4] = 0.8 + rng() * 0.55;
+    scalesAndRot[placed * 4 + 1] = 0.75 + rng() * 0.55;
+    scalesAndRot[placed * 4 + 2] = rng() * Math.PI * 2;
+    scalesAndRot[placed * 4 + 3] = 0.85 + rng() * 0.30;
+    placed++;
+  }
+
+  instGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets.subarray(0, placed * 3), 3));
+  instGeo.setAttribute('aInstance', new THREE.InstancedBufferAttribute(scalesAndRot.subarray(0, placed * 4), 4));
+  instGeo.instanceCount = placed;
+  instGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 5, -20), 320);
+
+  const flowerUniforms = {
+    ...sharedUniforms,
+    uMap: { value: flowerTex }
+  };
+
+  const flowerMat = new THREE.ShaderMaterial({
+    uniforms: flowerUniforms,
+    side: THREE.DoubleSide,
+    alphaTest: 0.30,
+    transparent: false,
+    vertexShader: /* glsl */ `
+      attribute vec3 aOffset;
+      attribute vec4 aInstance;
+      uniform float uTime;
+      uniform float uWindStrength;
+      uniform vec2 uWindDir;
+      uniform float uEyeFactor;
+      varying vec2 vUv;
+      varying float vTint;
+      varying vec3 vWorldPos;
+      varying float vHeightRatio;
+
+      void main() {
+        vUv = uv;
+        vTint = aInstance.w;
+        vHeightRatio = clamp(position.y / 0.72, 0.0, 1.0);
+
+        float c = cos(aInstance.z);
+        float s = sin(aInstance.z);
+        vec3 local = position;
+        local.xz *= aInstance.x;
+        local.y *= aInstance.y;
+
+        vec3 rotated = vec3(local.x * c - local.z * s, local.y, local.x * s + local.z * c);
+        vec3 worldBase = aOffset;
+
+        float ridgeCalm = mix(1.0, 0.58, smoothstep(26.0, 45.0, worldBase.z));
+        float wavePhase = dot(worldBase.xz, uWindDir) * 0.08 - uTime * (2.0 + uWindStrength * 3.4);
+        float gust = sin(wavePhase) * 0.5 + 0.5;
+        float bend = pow(vHeightRatio, 1.65) * uWindStrength * ridgeCalm * (0.45 + 0.65 * gust);
+        bend = mix(bend, 0.08 * pow(vHeightRatio, 1.65), uEyeFactor * 0.8);
+
+        vec3 finalPos = worldBase + rotated;
+        finalPos.xz += uWindDir * bend * 0.52;
+        finalPos.y -= bend * 0.12;
+        vWorldPos = finalPos;
+        gl_Position = projectionMatrix * viewMatrix * vec4(finalPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uSkyColor;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform float uSunIntensity;
+      uniform float uAmbientIntensity;
+      uniform float uLightningFlash;
+      varying vec2 vUv;
+      varying float vTint;
+      varying vec3 vWorldPos;
+      varying float vHeightRatio;
+
+      void main() {
+        vec4 tex = texture2D(uMap, vUv);
+        if (tex.a < 0.32) discard;
+
+        float ao = mix(0.42, 1.06, smoothstep(0.0, 0.75, vHeightRatio));
+        vec3 viewDir = normalize(vWorldPos - cameraPosition);
+        float backLight = pow(clamp(dot(viewDir, -uSunDir), 0.0, 1.0), 2.8);
+
+        vec3 direct = uSunColor * (uSunIntensity * 0.42 + backLight * uSunIntensity * 0.55 * vHeightRatio);
+        vec3 amb = mix(uSkyColor, vec3(0.50, 0.46, 0.36), 0.4) * uAmbientIntensity * 1.4;
+        vec3 lit = tex.rgb * vTint * ao * (direct + amb) + vec3(0.68, 0.82, 1.0) * uLightningFlash * 0.35;
+
+        float dist = length(vWorldPos - cameraPosition);
+        float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+        lit = mix(lit, uFogColor, clamp(fogFactor, 0.0, 1.0));
+        gl_FragColor = vec4(lit, 1.0);
+      }
+    `
+  });
+
+  const m = new THREE.Mesh(instGeo, flowerMat);
+  m.frustumCulled = false;
+  return m;
+}
+
+function buildCrossedWheatGeometry() {
+  return buildCrossedCardGeometry(0.36, 1.36, 4);
+}
+
+function buildCrossedCardGeometry(width, height, segsY) {
   const positions = [];
   const uvs = [];
   const normals = [];
@@ -303,8 +452,7 @@ function buildCrossedWheatGeometry() {
     for (let yIdx = 0; yIdx <= segsY; yIdx++) {
       const v = yIdx / segsY;
       const y = v * height;
-      // Natural graceful arch near the top heavy grain ear
-      const arch = v * v * 0.11;
+      const arch = v * v * (height * 0.085);
 
       for (let xIdx = 0; xIdx < 2; xIdx++) {
         const u = xIdx;

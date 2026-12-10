@@ -596,6 +596,7 @@ function buildTornadoVortex(puffTex, rng) {
   }
 
   const funnelUniforms = {
+    uCloudMap: { value: puffTex },
     uTime: { value: 0 },
     uVisibility: { value: 0 },
     uFlash: { value: 0 },
@@ -648,6 +649,7 @@ function buildTornadoVortex(puffTex, rng) {
     side: THREE.DoubleSide,
     vertexShader: funnelVertexShader,
     fragmentShader: /* glsl */ `
+      uniform sampler2D uCloudMap;
       uniform float uTime;
       uniform float uVisibility;
       uniform float uFlash;
@@ -657,32 +659,78 @@ function buildTornadoVortex(puffTex, rng) {
       varying vec3 vNormalW;
       varying vec3 vViewW;
 
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float vNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      float fbmVortex(vec2 p) {
+        float v = 0.0;
+        float amp = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += amp * vNoise(p);
+          p = p * 2.04 + vec2(17.1, 9.3);
+          amp *= 0.5;
+        }
+        return v;
+      }
+
       void main() {
         if (uVisibility < 0.01) discard;
-        float spiral1 = sin(vUv.x * 37.6991 + vUv.y * 34.0 - uTime * 11.5) * 0.5 + 0.5;
-        float spiral2 = cos(vUv.x * 75.3982 - vUv.y * 28.0 - uTime * 16.5) * 0.5 + 0.5;
-        float spiral3 = sin(vUv.x * 18.8496 + vUv.y * 16.0 - uTime * 7.5) * 0.5 + 0.5;
-        float horizRings = sin(vUv.y * 86.0 - uTime * 8.0 + spiral1 * 3.8) * 0.5 + 0.5;
-        float texBand = 0.44 + 0.24 * spiral1 + 0.16 * spiral2 + 0.14 * spiral3 + 0.14 * horizRings;
 
-        float ndv = abs(dot(normalize(vNormalW), normalize(vViewW)));
-        float silhouette = smoothstep(0.025, 0.36, ndv);
-        float rimGlow = pow(1.0 - ndv, 2.1) * smoothstep(0.02, 0.24, ndv);
+        // Helically advected multi-octave domain-warped condensation & soil turbulence!
+        vec2 helicalUv = vec2(vUv.x * 6.0 - uTime * 1.45 + vUv.y * 2.8, vUv.y * 7.5 - uTime * 0.85);
+        float warpA = fbmVortex(helicalUv * 1.35);
+        float warpB = fbmVortex(helicalUv * 2.9 + vec2(warpA * 2.4, -uTime * 0.6));
+        float microGranule = fbmVortex(helicalUv * 7.2 - vec2(uTime * 1.9, warpB * 2.2));
 
-        float endFade = smoothstep(0.0, 0.03, vUv.y) * smoothstep(1.0, 0.93, vUv.y);
+        // Sample procedural volumetric cloud-puff lobes tiled seamlessly around the wedge
+        vec4 puffSample = texture2D(uCloudMap, fract(vec2(vUv.x * 4.0 - uTime * 0.75 + warpA * 0.35, vUv.y * 3.5 - uTime * 0.38)));
 
-        vec3 dustFoot  = vec3(0.26, 0.19, 0.14);
-        vec3 midTrunk  = mix(vec3(0.14, 0.18, 0.24), uHorizonColor * 0.85, 0.34);
-        vec3 topCollar = vec3(0.06, 0.09, 0.14);
+        // Crisp horizontal mesocyclone inflow striations + roiling cauliflower folds
+        float stria = sin(vUv.y * 78.0 - uTime * 7.5 + warpB * 8.5) * 0.5 + 0.5;
+        float texBand = 0.34 + 0.36 * warpB + 0.22 * microGranule + 0.14 * stria + 0.16 * puffSample.r;
 
-        vec3 baseCol = mix(dustFoot, midTrunk, smoothstep(0.0, 0.28, vUv.y));
-        baseCol = mix(baseCol, topCollar, smoothstep(0.66, 1.0, vUv.y));
-        baseCol *= (0.72 + 0.48 * texBand);
+        vec3 nW = normalize(vNormalW);
+        vec3 vW = normalize(vViewW);
+        float ndv = abs(dot(nW, vW));
 
-        baseCol += mix(vec3(0.62, 0.74, 0.86), uSunColor, 0.55) * rimGlow * 0.98;
-        baseCol += vec3(0.74, 0.88, 1.0) * uFlash * (0.85 + rimGlow * 1.45);
+        // Organic tattered condensation edge (no rigid geometric cylinder seam!)
+        float raggedEdge = smoothstep(0.02, 0.34 + (warpB - 0.5) * 0.18, ndv + (microGranule - 0.5) * 0.10);
+        float rimScatter = pow(1.0 - ndv, 2.3) * smoothstep(0.01, 0.25, ndv);
 
-        float alpha = silhouette * endFade * (0.84 + 0.16 * texBand) * clamp(uVisibility * 1.18, 0.0, 1.0);
+        // Directional western golden-dusk key light + cool storm sky fill across the 3D funnel curvature
+        vec3 sunKeyDir = normalize(vec3(-0.88, 0.22, -0.38));
+        float sunWrap = clamp(dot(nW, sunKeyDir) * 0.5 + 0.5, 0.0, 1.0);
+
+        float endFade = smoothstep(0.0, 0.035, vUv.y) * smoothstep(1.0, 0.91, vUv.y);
+
+        // Realistic churning soil-brown debris base -> slate-blue condensation wall -> dark mesocyclone throat
+        vec3 dustFoot  = vec3(0.24, 0.175, 0.125);
+        vec3 midTrunk  = mix(vec3(0.11, 0.15, 0.20), uHorizonColor * 0.80, 0.32);
+        vec3 topCollar = vec3(0.045, 0.068, 0.105);
+
+        vec3 baseCol = mix(dustFoot, midTrunk, smoothstep(0.0, 0.32 + (warpA - 0.5) * 0.12, vUv.y));
+        baseCol = mix(baseCol, topCollar, smoothstep(0.64, 1.0, vUv.y));
+        baseCol *= (0.58 + 0.64 * texBand) * (0.76 + 0.44 * sunWrap);
+
+        // Silver-lining multiple scattering rim + internal lightning illumination
+        baseCol += mix(vec3(0.58, 0.70, 0.84), uSunColor, 0.60) * rimScatter * (0.75 + 0.5 * warpB);
+        baseCol += vec3(0.76, 0.90, 1.0) * uFlash * (0.65 + 0.65 * warpB + rimScatter * 1.45);
+
+        float alpha = raggedEdge * endFade * (0.82 + 0.18 * warpB) * clamp(uVisibility * 1.18, 0.0, 1.0);
         gl_FragColor = vec4(baseCol, clamp(alpha, 0.0, 0.98));
       }
     `
@@ -704,6 +752,7 @@ function buildTornadoVortex(puffTex, rng) {
     side: THREE.DoubleSide,
     vertexShader: funnelVertexShader,
     fragmentShader: /* glsl */ `
+      uniform sampler2D uCloudMap;
       uniform float uTime;
       uniform float uVisibility;
       uniform float uFlash;
@@ -714,16 +763,16 @@ function buildTornadoVortex(puffTex, rng) {
 
       void main() {
         if (uVisibility < 0.01) discard;
-        float wisp1 = sin(vUv.x * 25.1327 - vUv.y * 26.0 - uTime * 13.0) * 0.5 + 0.5;
-        float wisp2 = cos(vUv.x * 43.9823 + vUv.y * 20.0 - uTime * 9.5) * 0.5 + 0.5;
-        float veil = pow(wisp1 * wisp2, 1.35);
+        vec4 cA = texture2D(uCloudMap, fract(vec2(vUv.x * 5.0 - uTime * 0.95, vUv.y * 4.0 - uTime * 0.45)));
+        vec4 cB = texture2D(uCloudMap, fract(vec2(vUv.x * 8.0 + uTime * 0.65, vUv.y * 6.0 - uTime * 0.75)));
+        float veil = pow(clamp(cA.a * 0.65 + cB.r * 0.55, 0.0, 1.0), 1.35);
 
         float ndv = abs(dot(normalize(vNormalW), normalize(vViewW)));
-        float edgeMask = smoothstep(0.02, 0.32, ndv) * (1.0 - smoothstep(0.45, 0.95, ndv) * 0.45);
+        float edgeMask = smoothstep(0.015, 0.30, ndv) * (1.0 - smoothstep(0.45, 0.95, ndv) * 0.48);
         float heightWeight = (1.0 - smoothstep(0.12, 0.55, vUv.y) * 0.40) * smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.90, vUv.y);
 
-        vec3 col = mix(vec3(0.27, 0.22, 0.18), vec3(0.19, 0.24, 0.30), smoothstep(0.0, 0.45, vUv.y));
-        col += uSunColor * 0.25 * (1.0 - ndv);
+        vec3 col = mix(vec3(0.25, 0.19, 0.145), vec3(0.17, 0.22, 0.28), smoothstep(0.0, 0.45, vUv.y));
+        col += uSunColor * 0.30 * (1.0 - ndv) * cA.g;
         col += vec3(0.70, 0.85, 1.0) * uFlash * 0.85;
 
         float alpha = edgeMask * heightWeight * (0.26 + 0.52 * veil) * uVisibility * 0.64;
@@ -847,6 +896,35 @@ function buildTornadoVortex(puffTex, rng) {
   debrisPoints.renderOrder = 3;
   group.add(debrisPoints);
 
+  // 5) 420 Instanced Tumbling 3D Lofted Debris Shards (splintered barn planks, branches & clods orbiting the vortex!)
+  const chunkCount = 420;
+  const chunkGeo = new THREE.BoxGeometry(1.15, 0.22, 0.42);
+  const chunkMat = new THREE.MeshStandardMaterial({
+    color: '#463729',
+    roughness: 0.92,
+    metalness: 0.04
+  });
+  const chunkInst = new THREE.InstancedMesh(chunkGeo, chunkMat, chunkCount);
+  chunkInst.frustumCulled = false;
+  chunkInst.renderOrder = 3;
+  const chunkParams = [];
+  for (let i = 0; i < chunkCount; i++) {
+    chunkParams.push({
+      angle: rng() * Math.PI * 2,
+      radius: 72.0 + rng() * 195.0,
+      height: 3.0 + Math.pow(rng(), 1.45) * 112.0,
+      speed: 2.2 + rng() * 2.4,
+      rx: rng() * Math.PI * 2,
+      ry: rng() * Math.PI * 2,
+      rz: rng() * Math.PI * 2,
+      spinX: (rng() - 0.5) * 9.0,
+      spinY: (rng() - 0.5) * 9.0,
+      scale: 0.65 + rng() * 1.45
+    });
+  }
+  const chunkDummy = new THREE.Object3D();
+  group.add(chunkInst);
+
   let spinPhase = 0;
 
   return {
@@ -861,7 +939,8 @@ function buildTornadoVortex(puffTex, rng) {
       const depthFactor = state.funnelDepthFactor ?? 0.18;
 
       // Accumulate vortex spin phase cleanly according to Wind Speed slider!
-      spinPhase += dt * (0.35 + 0.65 * windMul);
+      const spinScale = 0.35 + 0.65 * windMul;
+      spinPhase += dt * spinScale;
 
       const groundY = getTerrainHeight(state.funnelX, state.funnelZ);
       group.position.set(state.funnelX, groundY - 1.2, state.funnelZ);
@@ -878,7 +957,7 @@ function buildTornadoVortex(puffTex, rng) {
       const touchProgress = clamp(vis * 1.25, 0.0, 1.0);
       for (let i = 0; i < debrisCount; i++) {
         const p = debrisParams[i];
-        p.angle += p.speed * dt * (0.35 + 0.65 * windMul);
+        p.angle += p.speed * dt * spinScale;
         const hFrac = clamp(p.height / 148.0, 0, 1);
         const bendX =
           (Math.sin(hFrac * 3.6 - spinPhase * 1.25) * (12.0 * (1 - hFrac * 0.60)) +
@@ -892,6 +971,28 @@ function buildTornadoVortex(puffTex, rng) {
       }
       posAttr.needsUpdate = true;
       debrisMat.opacity = clamp(vis * 0.52, 0, 0.56);
+
+      // Update tumbling 3D debris chunks
+      for (let i = 0; i < chunkCount; i++) {
+        const c = chunkParams[i];
+        c.angle += c.speed * dt * spinScale;
+        c.rx += c.spinX * dt * spinScale;
+        c.ry += c.spinY * dt * spinScale;
+        const hFrac = clamp(c.height / 148.0, 0, 1);
+        const bendX = Math.sin(hFrac * 3.6 - spinPhase * 1.25) * (12.0 * (1 - hFrac * 0.60));
+        const bendZ = Math.cos(hFrac * 3.0 - spinPhase * 1.05) * (2.5 * (1 - hFrac));
+        chunkDummy.position.set(
+          Math.cos(c.angle) * c.radius + bendX,
+          lerp(148.0, c.height, touchProgress),
+          Math.sin(c.angle) * (c.radius * 0.14) + bendZ
+        );
+        chunkDummy.rotation.set(c.rx, c.ry, c.rz);
+        const sVis = c.scale * touchProgress;
+        chunkDummy.scale.set(sVis, sVis, sVis);
+        chunkDummy.updateMatrix();
+        chunkInst.setMatrixAt(i, chunkDummy.matrix);
+      }
+      chunkInst.instanceMatrix.needsUpdate = true;
     }
   };
 }
