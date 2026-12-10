@@ -90,11 +90,11 @@ function buildSupercellClouds(cloudTex, rng) {
     if (u < 0.28) {
       // Tier 0: Towering Sloped Eyewall Stadium (forms the breathtaking circular cathedral wall in Act IV!)
       const hFrac = rng();
-      altY = 148 + hFrac * 210; // Elevated cleanly at 148m cloud base up to 358m tower so the entire 148m-tall wedge tornado below is 100% visible!
+      altY = 205 + hFrac * 220; // Elevated cleanly at 205m cloud deck up to 425m tower so the colossal 205m-tall Mega-Wedge Funnel is 100% visible!
       radius = 108 + hFrac * 95 + (rng() - 0.5) * 32;
       angle = rng() * Math.PI * 2;
       angSpeed = 0.085 + (1.0 - hFrac) * 0.06;
-      size = 64 + hFrac * 68 + rng() * 34;
+      size = 68 + hFrac * 72 + rng() * 34;
       shade = 0.22 + hFrac * 0.78;
       stretchX = 1.65;
     } else if (u < 0.62) {
@@ -103,16 +103,16 @@ function buildSupercellClouds(cloudTex, rng) {
       const spiralProg = rng();
       angle = (bandIdx * Math.PI * 2) / 6 + spiralProg * 2.9 + (rng() - 0.5) * 0.42;
       radius = 160 + spiralProg * 1180 + (rng() - 0.5) * 95;
-      altY = 145 + spiralProg * 115 + rng() * 48;
+      altY = 200 + spiralProg * 125 + rng() * 52;
       angSpeed = 0.042 - spiralProg * 0.022;
       size = 145 + spiralProg * 240 + rng() * 135;
-      shade = 0.07 + ((altY - 130) / 220) * 0.46;
-      stretchX = 5.4; // 1340m * 5.4 * 2 = ~14,470m (14.5 km!) horizon-to-horizon continental supercell!
+      shade = 0.07 + ((altY - 180) / 230) * 0.46;
+      stretchX = 5.4;
     } else if (u < 0.80) {
       // Tier 2: Mile-Wide Ragged Scud / Pannus & Mammatus Underbelly Wings spanning the distant horizon
       angle = rng() * Math.PI * 2;
       radius = 240 + rng() * 1250;
-      altY = 128 + rng() * 58;
+      altY = 185 + rng() * 58;
       angSpeed = 0.055;
       size = 115 + rng() * 145;
       shade = 0.04 + rng() * 0.22;
@@ -120,7 +120,7 @@ function buildSupercellClouds(cloudTex, rng) {
     } else {
       // Tier 3: Vast 15-km Stratospheric Anvil Canopy & Overshooting Top (leaves central r < 130m open for the Eye!)
       radius = 145 + rng() * 1350;
-      altY = 250 + rng() * 160;
+      altY = 305 + rng() * 165;
       angle = rng() * Math.PI * 2;
       angSpeed = 0.022;
       size = 220 + rng() * 260;
@@ -260,13 +260,13 @@ function buildSupercellClouds(cloudTex, rng) {
         float localFlash = exp(-dLight * 0.0022) * uLightningFlash;
         col += vec3(0.62, 0.82, 1.0) * (localFlash * (1.2 + tex.b * 1.1) + uLightningFlash * 0.18 * tex.g);
 
-        // Keep wide sightline window below cloud ceiling (y < 142m) around the 10x-wider wedge tornado so the whole wedge is 100% clear!
+        // Keep wide sightline window below cloud ceiling (y < 200m) around the colossal Mega-Wedge Funnel so it is 100% unobstructed!
         float dist = length(vWorldPos - cameraPosition);
         float distAlpha = smoothstep(7800.0, 2600.0, dist) * 0.55 + 0.45;
         float funnelClear = mix(
           1.0,
-          smoothstep(115.0, 148.0, vWorldPos.y),
-          uFunnelVis * smoothstep(480.0, 190.0, length(vWorldPos.xz - uFunnelPos))
+          smoothstep(168.0, 206.0, vWorldPos.y),
+          uFunnelVis * smoothstep(720.0, 260.0, length(vWorldPos.xz - uFunnelPos))
         );
         float alpha = tex.a * 0.48 * distAlpha * funnelClear * (0.42 + uStormPresence * 0.58 + uClearingGlow * 0.26);
 
@@ -366,12 +366,12 @@ function buildArcusShelfAndVirga(rainTex, rng) {
   });
 
   const shelfGroup = new THREE.Group();
-  // 4 stacked mothership arcus collars scaled 5.5x E-W to span ~5,400 meters across the entire horizon!
+  // 4 stacked mothership arcus collars elevated cleanly above the 205m-tall Mega-Wedge Funnel!
   const tiers = [
-    { rTop: 340, rBot: 400, h: 32, y: 146 },
-    { rTop: 395, rBot: 460, h: 30, y: 172 },
-    { rTop: 450, rBot: 520, h: 28, y: 198 },
-    { rTop: 505, rBot: 580, h: 26, y: 224 }
+    { rTop: 340, rBot: 400, h: 36, y: 202 },
+    { rTop: 395, rBot: 460, h: 34, y: 232 },
+    { rTop: 450, rBot: 520, h: 32, y: 260 },
+    { rTop: 505, rBot: 580, h: 30, y: 288 }
   ];
   for (const t of tiers) {
     const geo = new THREE.CylinderGeometry(t.rTop, t.rBot, t.h, 72, 8, true, -Math.PI * 0.72, Math.PI * 1.44);
@@ -546,21 +546,19 @@ function buildGodRays() {
 }
 
 /**
- * 10X-WIDER Colossal Mile-Wide EF5 Wedge Tornado (`z ~ -295`, safely beyond the village & sanctuary ridge!):
- * - Literally 10x wider than the previous funnel:
- *   - Ground Touchdown Wedge Core: `112m` diameter (`radius = 56m`, + `196m` debris foot flare!)
- *   - Roaring Mid-Wedge Trunk: `270m` diameter (`radius = 135m`)
- *   - Flaring Mesocyclone Wall-Cloud Mouth at `y = 148m`: `760m` diameter (`radius = 380m`!)
- * - Outer Translucent RFD / Condensation Ghost Veil (`1.42x` wider -> over `1,070m` wide at the wall cloud!)
- * - 6 Orbiting Multi-Vortex Suction Sub-Vortices (`18m`-wide roaring satellite funnels orbiting at `115m..165m` radius!)
- * - 900 Volumetric Dust-Bowl, Lofted Debris, Helical Sheath & Wall-Cloud Pedestal Puffs!
+ * COLOSSAL SCREEN-DOMINATING EF5 MEGA-WEDGE TORNADO FUNNEL (`z ~ -205`, towering directly behind the village!):
+ * - Ground Touchdown Wedge Base: `216m` solid core (`332m` wide with roaring debris foot!)
+ * - Towering Mid-Wedge Trunk: `476m` wide (`radius = 238m`) — fills over 70% of the entire 16:9 screen width!
+ * - Flaring Mesocyclone Wall-Cloud Mouth at `y = 205m`: `1,060m` (>1 kilometer!) wide (`1,460m` with outer ghost sheath!)
+ * - 8 Giant Orbiting Multi-Vortex Suction Sub-Vortices (`32m`-wide satellite funnels orbiting at `180m..275m` radius!)
+ * - 1,100 Volumetric Dust-Bowl, Lofted Debris, Helical Sheath & Wall-Cloud Pedestal Puffs!
  */
 function buildTornadoVortex(puffTex, rng) {
   const group = new THREE.Group();
 
-  const radialSegs = 72;
-  const heightSegs = 80;
-  const height = 148;
+  const radialSegs = 84;
+  const heightSegs = 90;
+  const height = 205;
 
   function createColossalWedgeGeometry(scaleRadius = 1.0) {
     const g = new THREE.CylinderGeometry(1.0, 1.0, height, radialSegs, heightSegs, true);
@@ -569,13 +567,13 @@ function buildTornadoVortex(puffTex, rng) {
     for (let i = 0; i < pos.count; i++) {
       const y = pos.getY(i);
       const h = clamp(y / height, 0, 1);
-      // 10X-WIDER Mile-Wide EF5 Wedge Profile!
-      // Base radius = 56m (112m wide) -> Mid radius = 135m (270m wide) -> Top Wall-Cloud Mouth radius = 380m (760m wide!)
+      // Monumental EF5 Mega-Wedge Profile!
+      // Base radius = 108m (216m wide, 332m w/ foot flare!) -> Mid radius = 238m (476m wide!) -> Top Mouth radius = 530m (1,060m wide!)
       const flare =
-        (56.0 +
-          Math.pow(h, 1.38) * 124.0 +
-          Math.pow(Math.max(0, (h - 0.54) / 0.46), 1.95) * 200.0 +
-          Math.pow(1.0 - Math.min(1.0, h / 0.20), 2.0) * 42.0) *
+        (108.0 +
+          Math.pow(h, 1.28) * 188.0 +
+          Math.pow(Math.max(0, (h - 0.52) / 0.48), 1.85) * 234.0 +
+          Math.pow(1.0 - Math.min(1.0, h / 0.22), 2.0) * 58.0) *
         scaleRadius;
       pos.setX(i, pos.getX(i) * flare);
       pos.setZ(i, pos.getZ(i) * flare);
@@ -602,20 +600,20 @@ function buildTornadoVortex(puffTex, rng) {
 
     void main() {
       vUv = uv;
-      float h = uv.y; // 0 at ground touchdown, 1 at wall-cloud ceiling (148m)
+      float h = uv.y; // 0 at ground touchdown, 1 at wall-cloud ceiling (205m)
       vec3 p = position;
 
       float touchProgress = clamp(uVisibility * 1.25, 0.0, 1.0);
-      p.y = mix(148.0, p.y, touchProgress);
+      p.y = mix(205.0, p.y, touchProgress);
 
-      // Deep turbulent helical vortex furrows & horizontal inflow bands rippling up the massive wedge wall!
-      float ridge1 = sin(uv.x * 37.6991 + h * 24.0 - uTime * 10.5 + uTwistPhase) * 0.55;
-      float ridge2 = cos(uv.x * 75.3982 - h * 18.0 - uTime * 15.0) * 0.35;
+      // Deep turbulent helical vortex furrows & horizontal inflow terraces rippling up the colossal wedge wall!
+      float ridge1 = sin(uv.x * 37.6991 + h * 26.0 - uTime * 10.5 + uTwistPhase) * 0.58;
+      float ridge2 = cos(uv.x * 75.3982 - h * 20.0 - uTime * 15.0) * 0.38;
       p.xz *= (1.0 + (ridge1 + ridge2) * 0.055);
 
-      // Heavy, monumental sway befitting a mile-wide EF5 wedge monster
-      float bendX = sin(h * 3.8 - uTime * 1.35) * (14.0 * (1.0 - h * 0.60)) + cos(uTime * 0.62) * 8.5 * (1.0 - h);
-      float bendZ = cos(h * 3.2 - uTime * 1.15) * (8.0 * (1.0 - h));
+      // Heavy, earth-shaking sway of a colossal mega-wedge
+      float bendX = sin(h * 3.6 - uTime * 1.25) * (18.0 * (1.0 - h * 0.60)) + cos(uTime * 0.58) * 11.0 * (1.0 - h);
+      float bendZ = cos(h * 3.0 - uTime * 1.05) * (10.0 * (1.0 - h));
       p.x += bendX;
       p.z += bendZ;
 
@@ -648,33 +646,31 @@ function buildTornadoVortex(puffTex, rng) {
 
       void main() {
         if (uVisibility < 0.01) discard;
-        // Multi-scale turbulent wedge striations, horizontal inflow terraces & violent helical filaments
-        float spiral1 = sin(vUv.x * 37.6991 + vUv.y * 32.0 - uTime * 11.5) * 0.5 + 0.5;
-        float spiral2 = cos(vUv.x * 75.3982 - vUv.y * 26.0 - uTime * 16.5) * 0.5 + 0.5;
-        float spiral3 = sin(vUv.x * 18.8496 + vUv.y * 15.0 - uTime * 7.5) * 0.5 + 0.5;
-        float horizRings = sin(vUv.y * 78.0 - uTime * 8.0 + spiral1 * 3.5) * 0.5 + 0.5;
+        float spiral1 = sin(vUv.x * 37.6991 + vUv.y * 34.0 - uTime * 11.5) * 0.5 + 0.5;
+        float spiral2 = cos(vUv.x * 75.3982 - vUv.y * 28.0 - uTime * 16.5) * 0.5 + 0.5;
+        float spiral3 = sin(vUv.x * 18.8496 + vUv.y * 16.0 - uTime * 7.5) * 0.5 + 0.5;
+        float horizRings = sin(vUv.y * 86.0 - uTime * 8.0 + spiral1 * 3.8) * 0.5 + 0.5;
         float texBand = 0.44 + 0.24 * spiral1 + 0.16 * spiral2 + 0.14 * spiral3 + 0.14 * horizRings;
 
         float ndv = abs(dot(normalize(vNormalW), normalize(vViewW)));
-        float silhouette = smoothstep(0.03, 0.38, ndv);
-        // Dramatic backlit silver-amber atmospheric rim glow on both edges of the giant wedge!
-        float rimGlow = pow(1.0 - ndv, 2.15) * smoothstep(0.02, 0.24, ndv);
+        float silhouette = smoothstep(0.025, 0.36, ndv);
+        float rimGlow = pow(1.0 - ndv, 2.1) * smoothstep(0.02, 0.24, ndv);
 
-        float endFade = smoothstep(0.0, 0.035, vUv.y) * smoothstep(1.0, 0.93, vUv.y);
+        float endFade = smoothstep(0.0, 0.03, vUv.y) * smoothstep(1.0, 0.93, vUv.y);
 
-        vec3 dustFoot  = vec3(0.25, 0.19, 0.14);
-        vec3 midTrunk  = mix(vec3(0.15, 0.19, 0.25), uHorizonColor * 0.85, 0.34);
-        vec3 topCollar = vec3(0.07, 0.10, 0.15);
+        vec3 dustFoot  = vec3(0.26, 0.19, 0.14);
+        vec3 midTrunk  = mix(vec3(0.14, 0.18, 0.24), uHorizonColor * 0.85, 0.34);
+        vec3 topCollar = vec3(0.06, 0.09, 0.14);
 
         vec3 baseCol = mix(dustFoot, midTrunk, smoothstep(0.0, 0.28, vUv.y));
         baseCol = mix(baseCol, topCollar, smoothstep(0.66, 1.0, vUv.y));
-        baseCol *= (0.72 + 0.46 * texBand);
+        baseCol *= (0.72 + 0.48 * texBand);
 
-        baseCol += mix(vec3(0.60, 0.72, 0.84), uSunColor, 0.55) * rimGlow * 0.95;
-        baseCol += vec3(0.74, 0.88, 1.0) * uFlash * (0.85 + rimGlow * 1.4);
+        baseCol += mix(vec3(0.62, 0.74, 0.86), uSunColor, 0.55) * rimGlow * 0.98;
+        baseCol += vec3(0.74, 0.88, 1.0) * uFlash * (0.85 + rimGlow * 1.45);
 
-        float alpha = silhouette * endFade * (0.82 + 0.18 * texBand) * clamp(uVisibility * 1.15, 0.0, 1.0);
-        gl_FragColor = vec4(baseCol, clamp(alpha, 0.0, 0.97));
+        float alpha = silhouette * endFade * (0.84 + 0.16 * texBand) * clamp(uVisibility * 1.18, 0.0, 1.0);
+        gl_FragColor = vec4(baseCol, clamp(alpha, 0.0, 0.98));
       }
     `
   });
@@ -684,7 +680,7 @@ function buildTornadoVortex(puffTex, rng) {
   coreMesh.renderOrder = 3;
   group.add(coreMesh);
 
-  // 2) Massive Outer Translucent Condensation & RFD Ghost Veil (1.42x wider -> >1,070m top collar!)
+  // 2) Massive Outer Translucent Condensation & RFD Ghost Veil (1.38x wider -> ~1,460m top collar!)
   const sheathMat = new THREE.ShaderMaterial({
     uniforms: {
       ...funnelUniforms,
@@ -705,37 +701,37 @@ function buildTornadoVortex(puffTex, rng) {
 
       void main() {
         if (uVisibility < 0.01) discard;
-        float wisp1 = sin(vUv.x * 25.1327 - vUv.y * 24.0 - uTime * 13.0) * 0.5 + 0.5;
-        float wisp2 = cos(vUv.x * 43.9823 + vUv.y * 18.0 - uTime * 9.5) * 0.5 + 0.5;
+        float wisp1 = sin(vUv.x * 25.1327 - vUv.y * 26.0 - uTime * 13.0) * 0.5 + 0.5;
+        float wisp2 = cos(vUv.x * 43.9823 + vUv.y * 20.0 - uTime * 9.5) * 0.5 + 0.5;
         float veil = pow(wisp1 * wisp2, 1.35);
 
         float ndv = abs(dot(normalize(vNormalW), normalize(vViewW)));
         float edgeMask = smoothstep(0.02, 0.32, ndv) * (1.0 - smoothstep(0.45, 0.95, ndv) * 0.45);
-        float heightWeight = (1.0 - smoothstep(0.12, 0.55, vUv.y) * 0.42) * smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.90, vUv.y);
+        float heightWeight = (1.0 - smoothstep(0.12, 0.55, vUv.y) * 0.40) * smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.90, vUv.y);
 
         vec3 col = mix(vec3(0.27, 0.22, 0.18), vec3(0.19, 0.24, 0.30), smoothstep(0.0, 0.45, vUv.y));
-        col += uSunColor * 0.24 * (1.0 - ndv);
+        col += uSunColor * 0.25 * (1.0 - ndv);
         col += vec3(0.70, 0.85, 1.0) * uFlash * 0.85;
 
-        float alpha = edgeMask * heightWeight * (0.24 + 0.52 * veil) * uVisibility * 0.62;
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.58));
+        float alpha = edgeMask * heightWeight * (0.26 + 0.52 * veil) * uVisibility * 0.64;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.60));
       }
     `
   });
 
-  const sheathMesh = new THREE.Mesh(createColossalWedgeGeometry(1.42), sheathMat);
+  const sheathMesh = new THREE.Mesh(createColossalWedgeGeometry(1.38), sheathMat);
   sheathMesh.frustumCulled = false;
   sheathMesh.renderOrder = 3;
   group.add(sheathMesh);
 
-  // 3) Six Giant Orbiting Multi-Vortex Suction Sub-Vortices dancing around the 10x-wider wedge perimeter!
-  const subVortexGeo = new THREE.CylinderGeometry(9.5, 4.8, 92, 16, 28, true);
-  subVortexGeo.translate(0, 46, 0);
-  for (let s = 0; s < 6; s++) {
+  // 3) Eight Giant Orbiting Multi-Vortex Suction Sub-Vortices (32m-wide roaring satellite funnels!)
+  const subVortexGeo = new THREE.CylinderGeometry(16.0, 8.5, 132, 18, 30, true);
+  subVortexGeo.translate(0, 66, 0);
+  for (let s = 0; s < 8; s++) {
     const svMat = new THREE.ShaderMaterial({
       uniforms: {
         ...funnelUniforms,
-        uSeed: { value: (s * Math.PI * 2) / 6 }
+        uSeed: { value: (s * Math.PI * 2) / 8 }
       },
       transparent: true,
       depthWrite: false,
@@ -749,15 +745,15 @@ function buildTornadoVortex(puffTex, rng) {
         void main() {
           vUv = uv;
           float h = uv.y;
-          float orbitAng = uTime * 2.4 + uSeed + h * 2.8;
-          float orbitRad = mix(95.0, 155.0, h);
+          float orbitAng = uTime * 2.1 + uSeed + h * 2.6;
+          float orbitRad = mix(175.0, 275.0, h);
           vec3 p = position;
-          p.y = mix(148.0, p.y, clamp(uVisibility * 1.25, 0.0, 1.0));
-          float mainBendX = sin(h * 0.62 * 3.8 - uTime * 1.35) * 12.0 + cos(uTime * 0.62) * 6.5 * (1.0 - h * 0.5);
-          float mainBendZ = cos(h * 0.62 * 3.2 - uTime * 1.15) * 6.5 * (1.0 - h * 0.5);
+          p.y = mix(205.0, p.y, clamp(uVisibility * 1.25, 0.0, 1.0));
+          float mainBendX = sin(h * 0.64 * 3.6 - uTime * 1.25) * 15.0 + cos(uTime * 0.58) * 8.5 * (1.0 - h * 0.5);
+          float mainBendZ = cos(h * 0.64 * 3.0 - uTime * 1.05) * 8.0 * (1.0 - h * 0.5);
 
           p.x += cos(orbitAng) * orbitRad + mainBendX;
-          p.z += sin(orbitAng) * orbitRad + mainBendZ;
+          p.z += sin(orbitAng) * orbitRad * 0.35 + mainBendZ;
 
           vec4 wp = modelMatrix * vec4(p, 1.0);
           vec3 nW = normalize(mat3(modelMatrix) * normal);
@@ -777,7 +773,7 @@ function buildTornadoVortex(puffTex, rng) {
           float fade = sin(vUv.y * 3.14159) * smoothstep(0.05, 0.45, vRim);
           float twist = sin(vUv.x * 18.84 + vUv.y * 22.0 - uTime * 16.0) * 0.5 + 0.5;
           vec3 col = mix(vec3(0.24, 0.20, 0.16), vec3(0.20, 0.25, 0.31), vUv.y) + vec3(0.7, 0.85, 1.0) * uFlash * 0.85;
-          gl_FragColor = vec4(col, fade * (0.45 + 0.35 * twist) * uVisibility * 0.65);
+          gl_FragColor = vec4(col, fade * (0.48 + 0.36 * twist) * uVisibility * 0.68);
         }
       `
     });
@@ -787,37 +783,37 @@ function buildTornadoVortex(puffTex, rng) {
     group.add(svMesh);
   }
 
-  // 4) 900 Volumetric Puffs: 520m-wide Swirling Ground Dust Bowl, Helical Wedge Wisps & 1,100m Rotating Wall-Cloud Pedestal!
-  const debrisCount = 900;
+  // 4) 1,100 Volumetric Puffs: 820m-wide Swirling Ground Dust Bowl, Helical Wedge Wisps & 1,600m Rotating Wall-Cloud Pedestal!
+  const debrisCount = 1100;
   const debrisPos = new Float32Array(debrisCount * 3);
   const debrisParams = [];
   for (let i = 0; i < debrisCount; i++) {
-    if (i < 380) {
-      // Colossal violent ground dust & lofted soil bowl (radius 48m .. 260m = 520m wide!, y = 1.5 .. 32m)
+    if (i < 460) {
+      // Colossal violent ground dust & lofted soil bowl (radius 95m .. 410m = 820m wide!, y = 2.0 .. 44m)
       debrisParams.push({
         angle: rng() * Math.PI * 2,
-        radius: 48.0 + rng() * 212.0,
-        height: 1.5 + rng() * 30.5,
-        speed: 2.8 + rng() * 2.2,
+        radius: 95.0 + rng() * 315.0,
+        height: 2.0 + rng() * 42.0,
+        speed: 2.4 + rng() * 2.0,
         bendScale: 1.0
       });
-    } else if (i < 640) {
-      // Helical outer condensation & debris clouds spiraling up the giant wedge (y = 28 .. 126m)
-      const h = 28.0 + rng() * 98.0;
+    } else if (i < 780) {
+      // Helical outer condensation & debris clouds spiraling up the giant wedge (y = 38 .. 178m)
+      const h = 38.0 + rng() * 140.0;
       debrisParams.push({
         angle: rng() * Math.PI * 2,
-        radius: 68.0 + Math.pow(h / 148, 1.38) * 175.0 + rng() * 48.0,
+        radius: 125.0 + Math.pow(h / 205, 1.28) * 280.0 + rng() * 65.0,
         height: h,
-        speed: 2.0 + rng() * 1.6,
+        speed: 1.8 + rng() * 1.5,
         bendScale: 1.0
       });
     } else {
-      // 1.1-Kilometer Rotating Mesocyclone Wall-Cloud Pedestal Collar (radius 240m .. 560m at y = 128 .. 158m!)
+      // 1.6-Kilometer Rotating Mesocyclone Wall-Cloud Pedestal Collar (radius 380m .. 800m at y = 180 .. 216m!)
       debrisParams.push({
         angle: rng() * Math.PI * 2,
-        radius: 240.0 + rng() * 320.0,
-        height: 128.0 + rng() * 30.0,
-        speed: 1.0 + rng() * 0.85,
+        radius: 380.0 + rng() * 420.0,
+        height: 180.0 + rng() * 36.0,
+        speed: 0.9 + rng() * 0.8,
         bendScale: 0.30
       });
     }
@@ -827,10 +823,10 @@ function buildTornadoVortex(puffTex, rng) {
   debrisGeo.setAttribute('position', new THREE.BufferAttribute(debrisPos, 3));
   const debrisMat = new THREE.PointsMaterial({
     map: puffTex,
-    size: 42.0,
+    size: 56.0,
     color: '#5c564f',
     transparent: true,
-    opacity: 0.46,
+    opacity: 0.48,
     depthWrite: false
   });
   const debrisPoints = new THREE.Points(debrisGeo, debrisMat);
@@ -846,7 +842,7 @@ function buildTornadoVortex(puffTex, rng) {
       if (!group.visible) return;
 
       const groundY = getTerrainHeight(state.funnelX, state.funnelZ);
-      group.position.set(state.funnelX, groundY - 1.2, state.funnelZ);
+      group.position.set(state.funnelX, groundY - 1.5, state.funnelZ);
 
       funnelUniforms.uTime.value = elapsed;
       funnelUniforms.uVisibility.value = vis;
@@ -859,19 +855,19 @@ function buildTornadoVortex(puffTex, rng) {
       for (let i = 0; i < debrisCount; i++) {
         const p = debrisParams[i];
         p.angle += p.speed * dt;
-        const hFrac = clamp(p.height / 148.0, 0, 1);
+        const hFrac = clamp(p.height / 205.0, 0, 1);
         const bendX =
-          (Math.sin(hFrac * 3.8 - elapsed * 1.35) * (14.0 * (1 - hFrac * 0.60)) +
-            Math.cos(elapsed * 0.62) * 8.5 * (1 - hFrac)) *
+          (Math.sin(hFrac * 3.6 - elapsed * 1.25) * (18.0 * (1 - hFrac * 0.60)) +
+            Math.cos(elapsed * 0.58) * 11.0 * (1 - hFrac)) *
           p.bendScale;
-        const bendZ = Math.cos(hFrac * 3.2 - elapsed * 1.15) * (8.0 * (1 - hFrac)) * p.bendScale;
+        const bendZ = Math.cos(hFrac * 3.0 - elapsed * 1.05) * (10.0 * (1 - hFrac)) * p.bendScale;
         const rx = Math.cos(p.angle) * p.radius + bendX;
-        const rz = Math.sin(p.angle) * p.radius + bendZ;
-        const ry = lerp(148.0, p.height, touchProgress);
+        const rz = Math.sin(p.angle) * (p.radius * 0.35) + bendZ; // Flatten Z-depth so debris never encroaches south onto the village!
+        const ry = lerp(205.0, p.height, touchProgress);
         posAttr.setXYZ(i, rx, ry, rz);
       }
       posAttr.needsUpdate = true;
-      debrisMat.opacity = clamp(vis * 0.50, 0, 0.54);
+      debrisMat.opacity = clamp(vis * 0.52, 0, 0.56);
     }
   };
 }
