@@ -98,24 +98,22 @@ export function evaluateStoryState(u, elapsedSeconds) {
     smootherstep(0.77, 0.86, t) * (1.0 - smootherstep(0.95, 1.0, t));
 
   // Supercell center position in world coordinates:
-  // Approaches from West-Northwest (-260, -145), crosses directly overhead the valley center (0, -35) during Act IV (t=0.615)
-  // so the colossal 260m-wide Eye Stadium opens right above the bystander & village, then exits East (+265, -95)!
-  // Meanwhile, the ground-touching tornado funnel stays safely on the far northern plain (z ~ -118) and lifts into
-  // the eyewall while the calm eye passes overhead—guaranteeing the bystander and village are completely untouched.
+  // Approaches from the far West, crosses directly overhead the valley center (0, -35) during Act IV (t=0.615)
+  // so the colossal Eye Stadium opens right above the bystander & village, then exits East!
+  // Meanwhile, the colossal 10x-wider mile-wide EF5-scale Wedge Tornado tracks safely across the vast northern plain (z ~ -295)
+  // and lifts into the eyewall while the calm eye passes overhead—guaranteeing the bystander and village remain completely untouched.
   const eyeProgress = smootherstep(0.04, 0.96, t);
-  const stormCenterX = lerp(-275, 275, eyeProgress);
-  const stormCenterZ = lerp(-150, -32, smootherstep(0.15, 0.58, t)) * (1 - smootherstep(0.66, 0.95, t)) +
-    -125 * smootherstep(0.66, 0.95, t);
+  const stormCenterX = lerp(-950, 950, eyeProgress);
+  const stormCenterZ = lerp(-340, -35, smootherstep(0.15, 0.58, t)) * (1 - smootherstep(0.66, 0.95, t)) +
+    -310 * smootherstep(0.66, 0.95, t);
 
-  // Funnel cloud (mesocyclone vortex on the far plain beyond the village, never touching village or ridge):
-  // Visible from early Act II approach (0.16..0.52) and trailing eyewall exit (0.70..0.84), lifting into the high wall cloud during the calm overhead Eye!
+  // Colossal 10x-wider Wedge Tornado Funnel on the northern plain (z ~ -295, safely 225m+ beyond the village!):
   const funnelVisibility =
     smootherstep(0.16, 0.27, t) *
     (1.0 - eyeFactor * 0.96) *
     (1.0 - smootherstep(0.80, 0.86, t));
-  // Keep horizontal sweep well inside the 16:9 widescreen frame (-108m West -> +108m East) so the whole funnel is clearly visible!
-  const funnelX = lerp(-108, 108, smootherstep(0.14, 0.88, t));
-  const funnelZ = -108 - Math.sin(t * Math.PI) * 8;
+  const funnelX = lerp(-240, 240, smootherstep(0.14, 0.88, t));
+  const funnelZ = -295 - Math.sin(t * Math.PI) * 18;
 
   // Wind speed & direction (bystander gets dramatic breeze on cloak & foreground wheat, while valley gets massive waves)
   const baseBreeze = 0.22;
@@ -188,9 +186,9 @@ export function evaluateStoryState(u, elapsedSeconds) {
     clearingGlow * 0.38;
 
   const fogDensity =
-    0.0019 +
-    stormPresence * 0.0032 * (1.0 - eyeFactor * 0.68) +
-    wallFury * 0.0022;
+    0.00095 +
+    stormPresence * 0.00115 * (1.0 - eyeFactor * 0.68) +
+    wallFury * 0.00065;
 
   // Chapter lookup
   let chapter = CHAPTERS[0];
@@ -252,23 +250,23 @@ export function evaluateStoryState(u, elapsedSeconds) {
  */
 const SHOTS = [
   // t = 0.00: Establishing wide behind & left of bystander, framing golden wheat, village & distant western storm
-  { u: 0.0, pos: [-2.8, 12.15, 49.5], look: [1.2, 11.0, -65.0], fov: 46 },
-  // t = 0.18: Wide horizon push past bystander's shoulder as the colossal shelf wall & funnel span the western sky
-  { u: 0.18, pos: [0.6, 11.55, 47.2], look: [-30.0, 23.0, -98.0], fov: 50 },
-  // t = 0.32: Panoramic anamorphic framing showing the horizon-spanning mothership shelf & ENTIRE multi-vortex funnel!
-  { u: 0.32, pos: [4.4, 10.85, 47.0], look: [-36.0, 32.0, -104.0], fov: 53 },
-  // t = 0.45: Outer eyewall tempest — colossal supercell wall & wide wedge vortex towering behind village & bystander
-  { u: 0.45, pos: [-0.8, 11.75, 49.0], look: [-8.0, 33.0, -105.0], fov: 54 },
+  { u: 0.0, pos: [-2.8, 12.15, 49.5], look: [1.2, 11.0, -90.0], fov: 48 },
+  // t = 0.18: Ultra-wide horizon push past bystander's shoulder as the 10x-wider mothership shelf & colossal wedge funnel span the western sky
+  { u: 0.18, pos: [0.6, 11.55, 47.4], look: [-65.0, 42.0, -245.0], fov: 55 },
+  // t = 0.32: Panoramic anamorphic framing showing the 13-km mothership shelf & ENTIRE 10x-wider mile-wide Wedge Tornado!
+  { u: 0.32, pos: [4.4, 10.85, 47.2], look: [-75.0, 56.0, -265.0], fov: 58 },
+  // t = 0.45: Outer eyewall tempest — colossal mile-wide EF5 wedge vortex towering across the entire horizon behind the lit village & calm bystander
+  { u: 0.45, pos: [-0.8, 11.75, 49.2], look: [-18.0, 58.0, -270.0], fov: 59 },
   // t = 0.56: Entering the Eye — crane sweeps behind bystander and tilts skyward into the colossal open eye stadium!
-  { u: 0.56, pos: [1.6, 10.55, 46.4], look: [0.0, 48.0, -24.0], fov: 55 },
+  { u: 0.56, pos: [1.6, 10.55, 46.4], look: [0.0, 48.0, -24.0], fov: 56 },
   // t = 0.65: Deep inside the Eye Cathedral — slow orbital glide showing rotating cloud walls, stars & sunbeams + bystander
-  { u: 0.65, pos: [3.9, 10.7, 45.9], look: [-2.0, 44.0, -28.0], fov: 54 },
-  // t = 0.76: Trailing eyewall sweeps east — wide vista of the receding supercell & multi-vortex funnel cloud
-  { u: 0.76, pos: [-2.2, 11.75, 48.4], look: [34.0, 30.0, -104.0], fov: 52 },
+  { u: 0.65, pos: [3.9, 10.7, 45.9], look: [-2.0, 44.0, -28.0], fov: 55 },
+  // t = 0.76: Trailing eyewall sweeps east — wide vista of the receding 10x-wider supercell & mile-wide wedge vortex
+  { u: 0.76, pos: [-2.2, 11.75, 48.6], look: [72.0, 52.0, -265.0], fov: 57 },
   // t = 0.89: Storm passing away — sweeping crane framing eastern double rainbow, warm sunset beams & peaceful village
-  { u: 0.89, pos: [-3.2, 12.35, 49.2], look: [16.0, 15.0, -68.0], fov: 46 },
+  { u: 0.89, pos: [-3.2, 12.35, 49.2], look: [18.0, 16.0, -85.0], fov: 48 },
   // t = 1.00: Seamless return to Act I framing
-  { u: 1.0, pos: [-2.8, 12.15, 49.5], look: [1.2, 11.0, -65.0], fov: 46 }
+  { u: 1.0, pos: [-2.8, 12.15, 49.5], look: [1.2, 11.0, -90.0], fov: 48 }
 ];
 
 function evaluateDirectorCamera(t, elapsedSeconds, wallFury, eyeFactor) {

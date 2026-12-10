@@ -97,11 +97,11 @@ export function getTerrainHeight(x, z) {
   // Gentle valley dip around village (z ~ -68)
   const villageBasin = -2.2 * Math.exp(-((x - 4) * (x - 4)) / 3600 - ((z + 68) * (z + 68)) / 2400);
 
-  // Far backdrop hills (z < -135) framing the horizon
-  const farHillsFactor = smoothstep(-120, -245, z);
+  // Far backdrop hills pushed out beyond the massive wedge-tornado plain (z < -480) so the 10x-wider wedge base touches down cleanly in full view!
+  const farHillsFactor = smoothstep(-460, -780, z);
   const farHills =
     farHillsFactor *
-    (12.0 + 18.0 * fbm2D(x * 0.011 + 3.1, z * 0.011 + 8.4, 4));
+    (12.0 + 22.0 * fbm2D(x * 0.006 + 3.1, z * 0.006 + 8.4, 4));
 
   // Subtle road carving
   const dxRoad = Math.abs(x - roadCenterX(z));

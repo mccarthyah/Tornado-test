@@ -16,15 +16,15 @@ import {
 export function createTerrain() {
   const group = new THREE.Group();
 
-  const width = 780;
-  const depth = 560;
-  const segX = 220;
-  const segZ = 180;
+  const width = 4200;
+  const depth = 1800;
+  const segX = 280;
+  const segZ = 220;
 
   const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
   geo.rotateX(-Math.PI / 2);
-  // Shift Z slightly north so [-340 .. +220] covers far plain (-310) through foreground ridge (+70)
-  geo.translate(0, 0, -95);
+  // Shift Z north so [-1520 .. +280] spans the vast far storm plain through the foreground sanctuary ridge (+70)
+  geo.translate(0, 0, -620);
 
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);

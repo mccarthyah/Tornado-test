@@ -9,7 +9,7 @@ import * as THREE from 'three';
  * - Act V Double Rainbow (Primary + Alexander's dark band + reversed Secondary arc) arching across the eastern sky!
  */
 export function createSkyDome() {
-  const geo = new THREE.SphereGeometry(920, 64, 40);
+  const geo = new THREE.SphereGeometry(12000, 64, 40);
 
   const uniforms = {
     uTime: { value: 0 },
