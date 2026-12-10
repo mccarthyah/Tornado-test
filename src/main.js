@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 import { createProceduralTextures } from './utils/textures.js';
-import { FILM_DURATION, evaluateStoryState } from './scene/Timeline.js';
+import { FILM_DURATION, DEFAULT_USER_CONTROLS, evaluateStoryState } from './scene/Timeline.js';
 import { createSkyDome } from './scene/SkyDome.js';
 import { createTerrain } from './scene/Terrain.js';
 import { createWheatFields } from './scene/WheatField.js';
@@ -36,6 +36,16 @@ const btnPlay = document.getElementById('btn-play');
 const slider = document.getElementById('timeline-slider');
 const scrubberFill = document.getElementById('scrubber-fill');
 const timeReadout = document.getElementById('time-readout');
+const btnStormMenu = document.getElementById('btn-storm-menu');
+const stormPopup = document.getElementById('storm-popup');
+const btnClosePopup = document.getElementById('btn-close-popup');
+const btnResetControls = document.getElementById('btn-reset-controls');
+const ctrlWindSpeed = document.getElementById('ctrl-wind-speed');
+const ctrlStormWidth = document.getElementById('ctrl-storm-width');
+const ctrlViewDistance = document.getElementById('ctrl-view-distance');
+const valWindSpeed = document.getElementById('val-wind-speed');
+const valStormWidth = document.getElementById('val-storm-width');
+const valViewDistance = document.getElementById('val-view-distance');
 const btnCamera = document.getElementById('btn-camera');
 const btnAudio = document.getElementById('btn-audio');
 const btnHud = document.getElementById('btn-hud');
@@ -280,6 +290,56 @@ function setCameraMode(director) {
   }
 }
 
+// --- Live User Storm Controls Popup State ---
+const userControls = { ...DEFAULT_USER_CONTROLS };
+let isPopupOpen = false;
+
+function setPopupOpen(open) {
+  isPopupOpen = open;
+  stormPopup.classList.toggle('open', open);
+  stormPopup.setAttribute('aria-hidden', String(!open));
+  btnStormMenu.setAttribute('aria-expanded', String(open));
+  btnStormMenu.classList.toggle('active-mode', open);
+}
+
+btnStormMenu.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setPopupOpen(!isPopupOpen);
+});
+
+btnClosePopup.addEventListener('click', () => {
+  setPopupOpen(false);
+});
+
+// Close popup if clicking outside on the canvas/stage
+window.addEventListener('pointerdown', (e) => {
+  if (!isPopupOpen) return;
+  const target = e.target;
+  if (stormPopup.contains(target) || btnStormMenu.contains(target)) return;
+  setPopupOpen(false);
+});
+
+ctrlWindSpeed.addEventListener('input', () => {
+  userControls.windSpeed = Number(ctrlWindSpeed.value) / 100;
+});
+
+ctrlStormWidth.addEventListener('input', () => {
+  userControls.stormWidth = Number(ctrlStormWidth.value) / 100;
+});
+
+ctrlViewDistance.addEventListener('input', () => {
+  userControls.viewDistance = Number(ctrlViewDistance.value) / 100;
+});
+
+btnResetControls.addEventListener('click', () => {
+  userControls.windSpeed = DEFAULT_USER_CONTROLS.windSpeed;
+  userControls.stormWidth = DEFAULT_USER_CONTROLS.stormWidth;
+  userControls.viewDistance = DEFAULT_USER_CONTROLS.viewDistance;
+  ctrlWindSpeed.value = '100';
+  ctrlStormWidth.value = '100';
+  ctrlViewDistance.value = '100';
+});
+
 btnCamera.addEventListener('click', () => {
   setCameraMode(!isDirectorCam);
 });
@@ -302,10 +362,16 @@ btnFullscreen.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && isPopupOpen) {
+    setPopupOpen(false);
+    return;
+  }
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   if (e.code === 'Space') {
     e.preventDefault();
     btnPlay.click();
+  } else if (e.key === 's' || e.key === 'S') {
+    setPopupOpen(!isPopupOpen);
   } else if (e.key === 'm' || e.key === 'M') {
     btnAudio.click();
   } else if (e.key === 'c' || e.key === 'C') {
@@ -326,8 +392,11 @@ window.__HollowValeDirector = {
     filmTime = Math.max(0, Math.min(1, u)) * FILM_DURATION;
     introOverlay.classList.add('dismissed');
   },
+  setControls(partial) {
+    Object.assign(userControls, partial);
+  },
   getState() {
-    return evaluateStoryState(filmTime / FILM_DURATION, elapsedTotal);
+    return evaluateStoryState(filmTime / FILM_DURATION, elapsedTotal, userControls);
   }
 };
 
@@ -347,7 +416,7 @@ function animate() {
   }
 
   const u = filmTime / FILM_DURATION;
-  const state = evaluateStoryState(u, elapsedTotal);
+  const state = evaluateStoryState(u, elapsedTotal, userControls);
 
   // Update Lighting & Fog
   const elevRad = THREE.MathUtils.degToRad(state.sunElevationDeg);
@@ -411,6 +480,21 @@ function animate() {
   telePressure.textContent = `${state.pressureHpa} hPa`;
   teleWind.textContent = `${state.gustKmh} km/h`;
   teleDist.textContent = state.distText;
+
+  // Live Popup Menu Readouts
+  if (isPopupOpen) {
+    valWindSpeed.textContent = `${Math.round(userControls.windSpeed * 100)}% · ${state.gustKmh} km/h`;
+    const spanKm = (14.5 * userControls.stormWidth).toFixed(1);
+    valStormWidth.textContent = `${userControls.stormWidth.toFixed(2)}× · ${spanKm} km`;
+    const liveRangeM = Math.round(Math.hypot(state.funnelX - camera.position.x, state.funnelZ - camera.position.z));
+    const rangeTag =
+      userControls.viewDistance < 0.75
+        ? 'Point-Blank'
+        : userControls.viewDistance <= 1.25
+          ? 'Close'
+          : 'Wide Vista';
+    valViewDistance.textContent = `${liveRangeM} m · ${rangeTag}`;
+  }
 
   if (state.chapter.id !== currentChapterId) {
     currentChapterId = state.chapter.id;

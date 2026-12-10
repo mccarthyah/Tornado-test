@@ -243,20 +243,25 @@ export class StormAudioEngine {
     this.wheatGain.gain.setTargetAtTime(wheatVol, now, 0.12);
     this.wheatFilter.frequency.setTargetAtTime(2100 + state.windStrength * 1400, now, 0.15);
 
-    // 2. Wind howl & mesocyclone sub-bass rumble (dramatically hush to awe-inspiring stillness inside the Eye!)
+    // 2. Wind howl & mesocyclone sub-bass rumble (scales live with user's Wind Speed control, quiet inside the Eye!)
+    const windMul = state.windMultiplier ?? 1.0;
     const windHowlVol = clamp(
-      (state.stormPresence * 0.11 + state.wallFury * 0.14) * (1.0 - state.eyeFactor * 0.90),
+      (state.stormPresence * 0.11 + state.wallFury * 0.14) *
+        (0.4 + 0.6 * windMul) *
+        (1.0 - state.eyeFactor * 0.90),
       0.008,
-      0.24
+      0.34
     );
-    const howlFreq = 220 + state.windStrength * 280 + Math.sin(elapsed * 0.85) * 65;
+    const howlFreq = 220 + state.windStrength * 240 + Math.sin(elapsed * 0.85) * 65;
     this.windGain.gain.setTargetAtTime(windHowlVol, now, 0.18);
     this.windFilter.frequency.setTargetAtTime(howlFreq, now, 0.2);
 
     const rumbleVol = clamp(
-      (state.stormPresence * 0.20 + state.wallFury * 0.22) * (1.0 - state.eyeFactor * 0.86),
+      (state.stormPresence * 0.20 + state.wallFury * 0.22) *
+        (0.55 + 0.45 * windMul) *
+        (1.0 - state.eyeFactor * 0.86),
       0.0,
-      0.38
+      0.44
     );
     this.subRumbleGain.gain.setTargetAtTime(rumbleVol, now, 0.25);
 
