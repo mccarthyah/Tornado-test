@@ -98,22 +98,22 @@ export function evaluateStoryState(u, elapsedSeconds) {
     smootherstep(0.77, 0.86, t) * (1.0 - smootherstep(0.95, 1.0, t));
 
   // Supercell center position in world coordinates:
-  // Approaches from the far West, crosses directly overhead the valley center (0, -35) during Act IV (t=0.615)
+  // Approaches from the West, crosses directly overhead the valley center (0, -35) during Act IV (t=0.615)
   // so the colossal Eye Stadium opens right above the bystander & village, then exits East!
-  // Meanwhile, the colossal 10x-wider mile-wide EF5-scale Wedge Tornado tracks safely across the vast northern plain (z ~ -295)
-  // and lifts into the eyewall while the calm eye passes overhead—guaranteeing the bystander and village remain completely untouched.
+  // Meanwhile, the colossal EF5 Mega-Wedge Tornado sweeps close across the northern edge of the valley (z ~ -106,
+  // right behind the village church spire at z=-70!) while its Z-elliptical footprint spares the village and bystander!
   const eyeProgress = smootherstep(0.04, 0.96, t);
-  const stormCenterX = lerp(-950, 950, eyeProgress);
-  const stormCenterZ = lerp(-340, -35, smootherstep(0.15, 0.58, t)) * (1 - smootherstep(0.66, 0.95, t)) +
-    -310 * smootherstep(0.66, 0.95, t);
+  const stormCenterX = lerp(-850, 850, eyeProgress);
+  const stormCenterZ = lerp(-210, -32, smootherstep(0.15, 0.58, t)) * (1 - smootherstep(0.66, 0.95, t)) +
+    -195 * smootherstep(0.66, 0.95, t);
 
-  // Colossal EF5 Mega-Wedge Tornado Funnel right beyond the village plain (z ~ -205, safely 120m+ north of the church & cottages!):
+  // Close-range Colossal EF5 Mega-Wedge Tornado Funnel right behind the village (z ~ -106, only ~148m from the bystander!):
   const funnelVisibility =
-    smootherstep(0.14, 0.25, t) *
+    smootherstep(0.03, 0.14, t) *
     (1.0 - eyeFactor * 0.96) *
-    (1.0 - smootherstep(0.80, 0.87, t));
-  const funnelX = lerp(-215, 215, smootherstep(0.12, 0.89, t));
-  const funnelZ = -205 - Math.sin(t * Math.PI) * 14;
+    (1.0 - smootherstep(0.83, 0.91, t));
+  const funnelX = lerp(-128, 138, smootherstep(0.05, 0.92, t));
+  const funnelZ = -106 - Math.sin(t * Math.PI) * 5;
 
   // Wind speed & direction (bystander gets dramatic breeze on cloak & foreground wheat, while valley gets massive waves)
   const baseBreeze = 0.22;
@@ -199,12 +199,12 @@ export function evaluateStoryState(u, elapsedSeconds) {
     }
   }
 
-  // Telemetry readouts for authenticity
+  // Telemetry readouts for authenticity (reflects close-range vortex right behind the village!)
   const pressureHpa = Math.round(1013 - stormPresence * 31 - eyeFactor * 14);
   const gustKmh = Math.round(12 + rawWind * 94 * (1 - eyeFactor * 0.78));
-  const distKm = Math.abs((t - 0.61) * 42).toFixed(1);
-  const dirLabel = t < 0.56 ? 'W' : t > 0.67 ? 'E' : 'OVERHEAD EYE';
-  const distText = dirLabel === 'OVERHEAD EYE' ? '0.0 km · EYE' : `${distKm} km ${dirLabel}`;
+  const funnelRangeM = Math.round(Math.hypot(funnelX - 2.1, funnelZ - 43.0));
+  const dirLabel = t < 0.56 ? 'NW' : t > 0.67 ? 'NE' : 'OVERHEAD EYE';
+  const distText = dirLabel === 'OVERHEAD EYE' ? '0 m · EYE OVERHEAD' : `${funnelRangeM} m ${dirLabel}`;
 
   // Camera choreography (5-Act seamless cinematic camera around the untouched bystander on the sanctuary ridge)
   const cam = evaluateDirectorCamera(t, elapsedSeconds, wallFury, eyeFactor);
@@ -249,24 +249,24 @@ export function evaluateStoryState(u, elapsedSeconds) {
  *   the colossal rotating eye cathedral, and back to a serene golden-rainbow wide shot.
  */
 const SHOTS = [
-  // t = 0.00: Establishing wide behind & left of bystander, framing golden wheat, village & distant western storm
-  { u: 0.0, pos: [-2.8, 12.15, 49.5], look: [1.2, 12.0, -90.0], fov: 48 },
-  // t = 0.18: Ultra-wide horizon push past bystander's shoulder as the colossal mega-wedge funnel descends on the western plain
-  { u: 0.18, pos: [0.6, 11.55, 47.4], look: [-55.0, 56.0, -195.0], fov: 56 },
-  // t = 0.32: Panoramic framing showing the ENTIRE monumental EF5 Mega-Wedge Funnel dwarfing the village below!
-  { u: 0.32, pos: [4.4, 10.85, 47.2], look: [-62.0, 74.0, -205.0], fov: 60 },
-  // t = 0.45: Outer eyewall tempest — colossal screen-filling EF5 wedge vortex towering directly behind the lit village & calm bystander
-  { u: 0.45, pos: [-0.8, 11.75, 49.2], look: [-14.0, 78.0, -208.0], fov: 61 },
+  // t = 0.00: Closer establishing behind & left of bystander, framing golden wheat, village & gathering western storm
+  { u: 0.0, pos: [-1.4, 11.75, 47.0], look: [-12.0, 26.0, -106.0], fov: 55 },
+  // t = 0.14: Immediate close-range push right over the bystander's shoulder as the colossal EF5 wedge touches down behind the village!
+  { u: 0.14, pos: [1.1, 11.45, 45.6], look: [-48.0, 48.0, -106.0], fov: 60 },
+  // t = 0.32: Visceral close-up framing right beside the bystander on the ridge edge as the massive EF5 wedge roars behind the village!
+  { u: 0.32, pos: [3.6, 10.95, 45.2], look: [-34.0, 56.0, -106.0], fov: 63 },
+  // t = 0.45: Up-close Outer Eyewall Tempest — colossal screen-filling EF5 wedge vortex towering right behind the church spire & bystander!
+  { u: 0.45, pos: [0.3, 11.55, 46.0], look: [-6.0, 62.0, -106.0], fov: 64 },
   // t = 0.56: Entering the Eye — crane sweeps behind bystander and tilts skyward into the colossal open eye stadium!
   { u: 0.56, pos: [1.6, 10.55, 46.4], look: [0.0, 48.0, -24.0], fov: 56 },
   // t = 0.65: Deep inside the Eye Cathedral — slow orbital glide showing rotating cloud walls, stars & sunbeams + bystander
   { u: 0.65, pos: [3.9, 10.7, 45.9], look: [-2.0, 44.0, -28.0], fov: 55 },
-  // t = 0.76: Trailing eyewall sweeps east — full head-to-toe view of the massive receding wedge funnel & glistening valley
-  { u: 0.76, pos: [-2.2, 11.75, 48.6], look: [58.0, 70.0, -205.0], fov: 59 },
+  // t = 0.76: Trailing eyewall sweeps east — close-up vista of the massive receding wedge funnel & glistening valley
+  { u: 0.76, pos: [-0.8, 11.55, 46.0], look: [36.0, 56.0, -106.0], fov: 62 },
   // t = 0.89: Storm passing away — sweeping crane framing eastern double rainbow, warm sunset beams & peaceful village
-  { u: 0.89, pos: [-3.2, 12.35, 49.2], look: [18.0, 16.0, -85.0], fov: 48 },
+  { u: 0.89, pos: [-2.4, 12.15, 48.2], look: [18.0, 18.0, -85.0], fov: 52 },
   // t = 1.00: Seamless return to Act I framing
-  { u: 1.0, pos: [-2.8, 12.15, 49.5], look: [1.2, 12.0, -90.0], fov: 48 }
+  { u: 1.0, pos: [-1.4, 11.75, 47.0], look: [-12.0, 26.0, -106.0], fov: 55 }
 ];
 
 function evaluateDirectorCamera(t, elapsedSeconds, wallFury, eyeFactor) {
