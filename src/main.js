@@ -88,14 +88,15 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight('#ffb86c', 2.8);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
-sunLight.shadow.camera.near = 10;
-sunLight.shadow.camera.far = 360;
-const shadowExtent = 95;
+sunLight.shadow.camera.near = 8;
+sunLight.shadow.camera.far = 380;
+const shadowExtent = 115;
 sunLight.shadow.camera.left = -shadowExtent;
 sunLight.shadow.camera.right = shadowExtent;
 sunLight.shadow.camera.top = shadowExtent;
 sunLight.shadow.camera.bottom = -shadowExtent;
-sunLight.shadow.bias = -0.0005;
+sunLight.shadow.bias = -0.0004;
+sunLight.shadow.normalBias = 0.025;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
@@ -104,14 +105,18 @@ const eyeSkylight = new THREE.DirectionalLight('#ffe8bf', 0.0);
 eyeSkylight.position.set(0, 140, -25);
 scene.add(eyeSkylight);
 
-// --- World Systems ---
-const textures = createProceduralTextures();
+// --- World Systems & Procedural PBR + PMREM IBL Assets ---
+const textures = createProceduralTextures(renderer);
+if (textures.envMap) {
+  scene.environment = textures.envMap;
+  scene.environmentIntensity = 0.62;
+}
 const audio = new StormAudioEngine();
 
 const skyDome = createSkyDome();
 scene.add(skyDome.mesh);
 
-const terrain = createTerrain();
+const terrain = createTerrain(textures);
 scene.add(terrain.group);
 
 const wheat = createWheatFields(textures);
@@ -144,6 +149,7 @@ composer.addPass(bloomPass);
 const cinemaGradeShader = {
   uniforms: {
     tDiffuse: { value: null },
+    uTexelSize: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
     uTime: { value: 0 },
     uStormPresence: { value: 0 },
     uEyeFactor: { value: 0 }
@@ -157,6 +163,7 @@ const cinemaGradeShader = {
   `,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
+    uniform vec2 uTexelSize;
     uniform float uTime;
     uniform float uStormPresence;
     uniform float uEyeFactor;
@@ -173,19 +180,27 @@ const cinemaGradeShader = {
       float r2 = dot(centered, centered);
 
       // Subtle edge chromatic aberration during outer eyewall fury, crystal pure inside the Eye
-      float ca = (0.0012 + uStormPresence * 0.0018) * (1.0 - uEyeFactor * 0.7) * r2;
+      float ca = (0.0010 + uStormPresence * 0.0015) * (1.0 - uEyeFactor * 0.7) * r2;
       float r = texture2D(tDiffuse, vUv + centered * ca).r;
       float g = texture2D(tDiffuse, vUv).g;
       float b = texture2D(tDiffuse, vUv - centered * ca).b;
       vec3 col = vec3(r, g, b);
 
+      // Subtle adaptive micro-contrast / clarity pass so stone masonry, wheat beards & vortex turbulence pop crisply!
+      vec3 n = texture2D(tDiffuse, vUv + vec2(0.0, uTexelSize.y)).rgb;
+      vec3 s = texture2D(tDiffuse, vUv - vec2(0.0, uTexelSize.y)).rgb;
+      vec3 e = texture2D(tDiffuse, vUv + vec2(uTexelSize.x, 0.0)).rgb;
+      vec3 w = texture2D(tDiffuse, vUv - vec2(uTexelSize.x, 0.0)).rgb;
+      vec3 blurCross = 0.25 * (n + s + e + w);
+      col += clamp((col - blurCross) * 0.28, -0.06, 0.06);
+
       // Subtle 35mm organic film grain
-      float grain = (hash12(vUv * 900.0 + fract(uTime * 37.0)) - 0.5) * 0.018;
+      float grain = (hash12(vUv * 900.0 + fract(uTime * 37.0)) - 0.5) * 0.015;
       col += grain;
 
       // Soft cinema vignette
-      float vig = smoothstep(0.92, 0.25, r2 * 1.35);
-      col *= mix(0.68, 1.0, vig);
+      float vig = smoothstep(0.94, 0.25, r2 * 1.32);
+      col *= mix(0.70, 1.0, vig);
 
       gl_FragColor = vec4(max(col, 0.0), 1.0);
     }
@@ -209,6 +224,7 @@ function handleResize() {
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
   bloomPass.resolution.set(w, h);
+  gradePass.uniforms.uTexelSize.value.set(1 / w, 1 / h);
 }
 window.addEventListener('resize', handleResize);
 handleResize();
