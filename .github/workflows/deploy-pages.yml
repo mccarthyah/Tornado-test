@@ -60,7 +60,7 @@ jobs:
           path: "./docs"
 
   deploy:
-    if: needs.build.outputs.pages_enabled == 'true'
+    if: needs.build.outputs.pages_enabled == 'true' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
