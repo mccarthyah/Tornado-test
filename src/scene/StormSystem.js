@@ -56,7 +56,7 @@ export function createStormSystem(textures, onLightningStrike) {
     getLightningFlash: () => lightning.getFlashIntensity(),
     update(state, elapsed, dt, camera) {
       const flash = lightning.update(state, elapsed, dt);
-      cloudSystem.update(state, elapsed, flash, camera);
+      cloudSystem.update(state, elapsed, dt, flash);
       shelfAndVirga.update(state, elapsed, flash);
       godRays.update(state, elapsed, camera);
       vortex.update(state, elapsed, dt, flash);
@@ -147,6 +147,8 @@ function buildSupercellClouds(cloudTex, rng) {
   const uniforms = {
     uMap: { value: cloudTex },
     uTime: { value: 0 },
+    uStormWidth: { value: 1.0 },
+    uFunnelClearRadius: { value: 520.0 },
     uStormCenter: { value: new THREE.Vector3(-850, 0, -320) },
     uFunnelPos: { value: new THREE.Vector2(-220, -295) },
     uFunnelVis: { value: 0 },
@@ -168,6 +170,7 @@ function buildSupercellClouds(cloudTex, rng) {
       attribute vec4 aStyle;
 
       uniform float uTime;
+      uniform float uStormWidth;
       uniform vec3 uStormCenter;
       uniform float uEyeFactor;
 
@@ -186,9 +189,10 @@ function buildSupercellClouds(cloudTex, rng) {
         float rad = aPolar.x * eyeExpand;
 
         // Inner stadium morphs to a majestic circular ring overhead during Act IV Inside The Eye,
-        // while outer storm wings stretch 5.4x-5.8x horizontally (>13 km!) across the entire sky!
+        // while outer storm wings scale live with the user's Storm Width popup slider!
         float innerMask = smoothstep(320.0, 150.0, aPolar.x);
-        float horizStretch = mix(aStyle.w, 1.10, uEyeFactor * (0.45 + 0.50 * innerMask));
+        float scaledOuterStretch = aStyle.w * mix(uStormWidth, 1.0, innerMask * 0.65);
+        float horizStretch = mix(scaledOuterStretch, 1.10, uEyeFactor * (0.45 + 0.50 * innerMask));
 
         vec3 centerWorld = vec3(
           uStormCenter.x + cos(ang) * rad * horizStretch,
@@ -221,6 +225,7 @@ function buildSupercellClouds(cloudTex, rng) {
       uniform sampler2D uMap;
       uniform vec2 uFunnelPos;
       uniform float uFunnelVis;
+      uniform float uFunnelClearRadius;
       uniform float uEyeFactor;
       uniform float uStormPresence;
       uniform float uClearingGlow;
@@ -279,10 +284,15 @@ function buildSupercellClouds(cloudTex, rng) {
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
 
+  let cloudSpinPhase = 0;
+
   return {
     mesh,
-    update(state, elapsed, lightningInfo) {
-      uniforms.uTime.value = elapsed;
+    update(state, elapsed, dt, lightningInfo) {
+      cloudSpinPhase += dt * (0.45 + 0.55 * (state.windMultiplier ?? 1.0));
+      uniforms.uTime.value = cloudSpinPhase;
+      uniforms.uStormWidth.value = state.stormWidthMultiplier ?? 1.0;
+      uniforms.uFunnelClearRadius.value = 520.0 * Math.max(0.75, state.stormWidthMultiplier ?? 1.0);
       uniforms.uStormCenter.value.set(state.stormCenterX, 0, state.stormCenterZ);
       uniforms.uFunnelPos.value.set(state.funnelX, state.funnelZ);
       uniforms.uFunnelVis.value = state.funnelVisibility;
@@ -451,7 +461,9 @@ function buildArcusShelfAndVirga(rainTex, rng) {
     group,
     update(state, elapsed, flashInfo) {
       const shelfVis = state.stormPresence * (1.0 - state.eyeFactor * 0.75);
+      const widthMul = state.stormWidthMultiplier ?? 1.0;
       shelfGroup.position.set(state.stormCenterX, 0, state.stormCenterZ);
+      shelfGroup.scale.set(widthMul, 1.0, 1.0);
       shelfGroup.rotation.y = Math.sin(elapsed * 0.05) * 0.08;
       shelfUniforms.uTime.value = elapsed;
       shelfUniforms.uOpacity.value = shelfVis;
@@ -459,6 +471,7 @@ function buildArcusShelfAndVirga(rainTex, rng) {
       shelfUniforms.uFlash.value = flashInfo.intensity;
 
       virgaGroup.position.set(state.stormCenterX, 0, state.stormCenterZ - 25);
+      virgaGroup.scale.set(widthMul, 1.0, 1.0);
       virgaUniforms.uTime.value = elapsed;
       virgaUniforms.uOpacity.value = shelfVis * (0.55 + state.rainIntensity * 0.45);
       virgaUniforms.uColor.value.copy(state.fogColor).lerp(new THREE.Color('#2c3e52'), 0.65);
@@ -834,6 +847,8 @@ function buildTornadoVortex(puffTex, rng) {
   debrisPoints.renderOrder = 3;
   group.add(debrisPoints);
 
+  let spinPhase = 0;
+
   return {
     group,
     update(state, elapsed, dt, flashInfo) {
@@ -841,10 +856,19 @@ function buildTornadoVortex(puffTex, rng) {
       group.visible = vis > 0.01;
       if (!group.visible) return;
 
+      const windMul = state.windMultiplier ?? 1.0;
+      const widthMul = state.stormWidthMultiplier ?? 1.0;
+      const depthFactor = state.funnelDepthFactor ?? 0.18;
+
+      // Accumulate vortex spin phase cleanly according to Wind Speed slider!
+      spinPhase += dt * (0.35 + 0.65 * windMul);
+
       const groundY = getTerrainHeight(state.funnelX, state.funnelZ);
       group.position.set(state.funnelX, groundY - 1.2, state.funnelZ);
+      // Scale tornado width with Storm Width while guaranteeing Z-clearance north of the village!
+      group.scale.set(widthMul, 1.0, depthFactor / 0.18);
 
-      funnelUniforms.uTime.value = elapsed;
+      funnelUniforms.uTime.value = spinPhase;
       funnelUniforms.uVisibility.value = vis;
       funnelUniforms.uFlash.value = flashInfo.intensity;
       funnelUniforms.uSunColor.value.copy(state.sunColor);
@@ -854,13 +878,13 @@ function buildTornadoVortex(puffTex, rng) {
       const touchProgress = clamp(vis * 1.25, 0.0, 1.0);
       for (let i = 0; i < debrisCount; i++) {
         const p = debrisParams[i];
-        p.angle += p.speed * dt;
+        p.angle += p.speed * dt * (0.35 + 0.65 * windMul);
         const hFrac = clamp(p.height / 148.0, 0, 1);
         const bendX =
-          (Math.sin(hFrac * 3.6 - elapsed * 1.25) * (12.0 * (1 - hFrac * 0.60)) +
-            Math.cos(elapsed * 0.58) * 7.5 * (1 - hFrac)) *
+          (Math.sin(hFrac * 3.6 - spinPhase * 1.25) * (12.0 * (1 - hFrac * 0.60)) +
+            Math.cos(spinPhase * 0.58) * 7.5 * (1 - hFrac)) *
           p.bendScale;
-        const bendZ = Math.cos(hFrac * 3.0 - elapsed * 1.05) * (2.5 * (1 - hFrac)) * p.bendScale;
+        const bendZ = Math.cos(hFrac * 3.0 - spinPhase * 1.05) * (2.5 * (1 - hFrac)) * p.bendScale;
         const rx = Math.cos(p.angle) * p.radius + bendX;
         const rz = Math.sin(p.angle) * (p.radius * 0.14) + bendZ; // Keep Z-depth tight north of z=-88 so village cottages remain untouched!
         const ry = lerp(148.0, p.height, touchProgress);
@@ -970,9 +994,10 @@ function buildLightningSystem(glowTex, rng, onStrike) {
 
       if (cooldown <= 0 && state.lightningActivity > 0.08) {
         const isCloudToGround = state.lightningActivity > 0.25 && rng() < 0.72;
-        // Close-range & horizon-spanning strikes right behind the village along the storm wall!
-        const sx = state.funnelX + (rng() - 0.5) * 980;
-        const sz = -112 - rng() * 95;
+        // Strikes scale dynamically with Storm Width & View Distance along the storm wall!
+        const widthMul = state.stormWidthMultiplier ?? 1.0;
+        const sx = state.funnelX + (rng() - 0.5) * 980 * widthMul;
+        const sz = state.funnelZ - 8 - rng() * 95;
         const sy = 146 + rng() * 58;
 
         strikePos.set(sx, sy * 0.72, sz);

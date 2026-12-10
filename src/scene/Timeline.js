@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep, smootherstep } from '../utils/math.js';
+import { clamp, lerp, smoothstep, smootherstep, getTerrainHeight } from '../utils/math.js';
 
 export const FILM_DURATION = 135; // 2 minutes 15 seconds seamless loop
 
@@ -73,9 +73,26 @@ const cFogEye = new THREE.Color('#27374d');
 const cFogAfter = new THREE.Color('#b87c62');
 
 /**
+ * Default interactive popup menu controls (user-adjustable in real time):
+ * - windSpeed: multiplier on wind speed, vortex spin, wheat waves, trees, windmill & howl [0.2 .. 3.0]
+ * - stormWidth: multiplier on storm cloud span, arcus shelf width & mega-wedge funnel width [0.25 .. 2.5]
+ * - viewDistance: distance scale from the tornado / storm track (0.45 = ultra-close right behind the church spire,
+ *   1.0 = close behind village ~148m, 2.5 = sweeping far-plain panorama ~380m+) [0.45 .. 2.5]
+ */
+export const DEFAULT_USER_CONTROLS = {
+  windSpeed: 1.0,
+  stormWidth: 1.0,
+  viewDistance: 1.0
+};
+
+/**
  * Computes every atmospheric, storm, lighting, audio, and camera parameter for normalized time u in [0, 1].
  */
-export function evaluateStoryState(u, elapsedSeconds) {
+export function evaluateStoryState(u, elapsedSeconds, userControls = DEFAULT_USER_CONTROLS) {
+  const windMul = clamp(userControls?.windSpeed ?? 1.0, 0.2, 3.0);
+  const widthMul = clamp(userControls?.stormWidth ?? 1.0, 0.25, 2.5);
+  const distMul = clamp(userControls?.viewDistance ?? 1.0, 0.45, 2.5);
+
   // Smooth loop wrap near u = 0 / 1
   const t = clamp(u, 0, 1);
 
@@ -100,31 +117,46 @@ export function evaluateStoryState(u, elapsedSeconds) {
   // Supercell center position in world coordinates:
   // Approaches from the West, crosses directly overhead the valley center (0, -35) during Act IV (t=0.615)
   // so the colossal Eye Stadium opens right above the bystander & village, then exits East!
-  // Meanwhile, the colossal EF5 Mega-Wedge Tornado sweeps close across the northern edge of the valley (z ~ -106,
-  // right behind the village church spire at z=-70!) while its Z-elliptical footprint spares the village and bystander!
+  // View Distance (`distMul`) seamlessly scales the tornado's distance north of the village (whilst strictly
+  // keeping z <= -94 so the village at z=-56..-87 and bystander at z=+43 are NEVER touched!).
   const eyeProgress = smootherstep(0.04, 0.96, t);
-  const stormCenterX = lerp(-850, 850, eyeProgress);
-  const stormCenterZ = lerp(-210, -32, smootherstep(0.15, 0.58, t)) * (1 - smootherstep(0.66, 0.95, t)) +
-    -195 * smootherstep(0.66, 0.95, t);
+  const stormTrackSpanX = 850 * lerp(0.75, 1.25, clamp((widthMul - 0.5) / 1.5, 0, 1));
+  const stormCenterX = lerp(-stormTrackSpanX, stormTrackSpanX, eyeProgress);
+  const baseOuterStormZ = -210 * lerp(0.78, 1.55, (distMul - 0.45) / 2.05);
+  const stormCenterZ = lerp(baseOuterStormZ, -32, smootherstep(0.15, 0.58, t)) * (1 - smootherstep(0.66, 0.95, t)) +
+    (baseOuterStormZ + 15) * smootherstep(0.66, 0.95, t);
 
-  // Close-range Colossal EF5 Mega-Wedge Tornado Funnel right behind the village (z ~ -106, only ~148m from the bystander!):
+  // Colossal EF5 Mega-Wedge Tornado Funnel track:
+  // distMul = 0.45 -> z ~ -96 (ultra-close right behind the northern cottages!)
+  // distMul = 1.00 -> z ~ -106 (default close-range ~149m from bystander!)
+  // distMul = 2.50 -> z ~ -330 (sweeping far-valley panorama ~375m away!)
   const funnelVisibility =
     smootherstep(0.03, 0.14, t) *
     (1.0 - eyeFactor * 0.96) *
     (1.0 - smootherstep(0.83, 0.91, t));
-  const funnelX = lerp(-128, 138, smootherstep(0.05, 0.92, t));
-  const funnelZ = -106 - Math.sin(t * Math.PI) * 5;
+  const funnelTrackSpan = lerp(110, 215, clamp((distMul - 0.45) / 2.05, 0, 1));
+  const funnelX = lerp(-funnelTrackSpan, funnelTrackSpan + 8, smootherstep(0.05, 0.92, t));
+  const baseFunnelZ =
+    distMul <= 1.0
+      ? lerp(-95.5, -106.0, (distMul - 0.45) / 0.55)
+      : lerp(-106.0, -330.0, (distMul - 1.0) / 1.5);
+  const funnelZ = baseFunnelZ - Math.sin(t * Math.PI) * 5;
 
-  // Wind speed & direction (bystander gets dramatic breeze on cloak & foreground wheat, while valley gets massive waves)
+  // Keep Z-thickness strictly north of village northern edge (z = -88.5) at close range, fuller 3D cylinder when far out!
+  const safeMaxRadiusZ = Math.max(6.5, Math.abs(baseFunnelZ - -88.5));
+  const funnelDepthFactor = clamp(safeMaxRadiusZ / 165.0, 0.04, 0.48);
+
+  // Wind speed & direction (scaled live by user's Wind Speed popup control!)
   const baseBreeze = 0.22;
   const approachWind = smootherstep(0.14, 0.42, t) * 0.78;
-  const rawWind = clamp(
+  const baseWind = clamp(
     (baseBreeze + approachWind * (1.0 - smootherstep(0.75, 0.86, t))) *
       (1.0 - eyeFactor * 0.84) +
       wallFury * 0.35,
     0.12,
     1.25
   );
+  const rawWind = clamp(baseWind * windMul, 0.04, 3.6);
 
   // Rain intensity (heavy in leading/trailing eyewall, stops to mist/zero inside the eye, zero in Act I & late Act V)
   const rainIntensity = clamp(
@@ -186,9 +218,10 @@ export function evaluateStoryState(u, elapsedSeconds) {
     clearingGlow * 0.38;
 
   const fogDensity =
-    0.00095 +
-    stormPresence * 0.00115 * (1.0 - eyeFactor * 0.68) +
-    wallFury * 0.00065;
+    (0.00095 +
+      stormPresence * 0.00115 * (1.0 - eyeFactor * 0.68) +
+      wallFury * 0.00065) *
+    lerp(1.0, 0.58, clamp((distMul - 1.0) / 1.5, 0, 1));
 
   // Chapter lookup
   let chapter = CHAPTERS[0];
@@ -199,15 +232,15 @@ export function evaluateStoryState(u, elapsedSeconds) {
     }
   }
 
-  // Telemetry readouts for authenticity (reflects close-range vortex right behind the village!)
+  // Camera choreography (5-Act seamless cinematic camera, dynamically responsive to View Distance!)
+  const cam = evaluateDirectorCamera(t, elapsedSeconds, wallFury, eyeFactor, distMul, funnelZ);
+
+  // Telemetry readouts for authenticity (reflects exact live wind speed & view distance to vortex!)
   const pressureHpa = Math.round(1013 - stormPresence * 31 - eyeFactor * 14);
   const gustKmh = Math.round(12 + rawWind * 94 * (1 - eyeFactor * 0.78));
-  const funnelRangeM = Math.round(Math.hypot(funnelX - 2.1, funnelZ - 43.0));
+  const funnelRangeM = Math.round(Math.hypot(funnelX - cam.px, funnelZ - cam.pz));
   const dirLabel = t < 0.56 ? 'NW' : t > 0.67 ? 'NE' : 'OVERHEAD EYE';
   const distText = dirLabel === 'OVERHEAD EYE' ? '0 m · EYE OVERHEAD' : `${funnelRangeM} m ${dirLabel}`;
-
-  // Camera choreography (5-Act seamless cinematic camera around the untouched bystander on the sanctuary ridge)
-  const cam = evaluateDirectorCamera(t, elapsedSeconds, wallFury, eyeFactor);
 
   return {
     t,
@@ -221,6 +254,10 @@ export function evaluateStoryState(u, elapsedSeconds) {
     funnelVisibility,
     funnelX,
     funnelZ,
+    funnelDepthFactor,
+    windMultiplier: windMul,
+    stormWidthMultiplier: widthMul,
+    viewDistanceMultiplier: distMul,
     windStrength: rawWind,
     rainIntensity,
     lightningActivity,
@@ -269,7 +306,7 @@ const SHOTS = [
   { u: 1.0, pos: [-1.4, 11.75, 47.0], look: [-12.0, 26.0, -106.0], fov: 55 }
 ];
 
-function evaluateDirectorCamera(t, elapsedSeconds, wallFury, eyeFactor) {
+function evaluateDirectorCamera(t, elapsedSeconds, wallFury, eyeFactor, distMul, funnelZ) {
   let i = 0;
   while (i < SHOTS.length - 2 && t > SHOTS[i + 1].u) {
     i++;
@@ -278,14 +315,38 @@ function evaluateDirectorCamera(t, elapsedSeconds, wallFury, eyeFactor) {
   const b = SHOTS[i + 1];
   const localT = smootherstep(a.u, b.u, t);
 
-  const px = lerp(a.pos[0], b.pos[0], localT);
-  const py = lerp(a.pos[1], b.pos[1], localT);
-  const pz = lerp(a.pos[2], b.pos[2], localT);
+  let px = lerp(a.pos[0], b.pos[0], localT);
+  let py = lerp(a.pos[1], b.pos[1], localT);
+  let pz = lerp(a.pos[2], b.pos[2], localT);
 
   const lx = lerp(a.look[0], b.look[0], localT);
-  const ly = lerp(a.look[1], b.look[1], localT);
-  const lz = lerp(a.look[2], b.look[2], localT);
-  const fov = lerp(a.fov, b.fov, localT);
+  let ly = lerp(a.look[1], b.look[1], localT);
+  let lz = lerp(a.look[2], b.look[2], localT);
+  let fov = lerp(a.fov, b.fov, localT);
+
+  // Dynamically glide camera forward/back with View Distance (outside the overhead Eye moment)
+  const nonEyeWeight = 1.0 - eyeFactor * 0.85;
+  if (distMul < 1.0) {
+    // Ultra-close forward push across the valley wheat toward the village & roaring tornado!
+    const closeT = clamp((1.0 - distMul) / 0.55, 0, 1) * nonEyeWeight;
+    pz = lerp(pz, -18.0, closeT);
+    const groundAtCam = getTerrainHeight(px, pz);
+    py = Math.max(groundAtCam + 1.85, lerp(py, groundAtCam + 2.4, closeT));
+    fov = lerp(fov, 68, closeT * 0.65);
+  } else if (distMul > 1.0) {
+    // Wide panoramic pullback while tracking the more distant storm track
+    const farT = clamp((distMul - 1.0) / 1.5, 0, 1) * nonEyeWeight;
+    pz = lerp(pz, pz + 14.0, farT);
+    const groundAtCam = getTerrainHeight(px, pz);
+    py = Math.max(groundAtCam + 1.75, py + farT * 3.4);
+    fov = lerp(fov, Math.max(46, fov - 6), farT * 0.6);
+  }
+
+  // Keep camera gaze anchored cleanly on the funnel's Z plane during tornado acts
+  lz = lerp(lz, funnelZ, nonEyeWeight * 0.88);
+  if (distMul > 1.0) {
+    ly = lerp(ly, ly + 8.0, clamp((distMul - 1.0) / 1.5, 0, 1) * nonEyeWeight);
+  }
 
   // Subtle handheld breathing + distant sub-bass rumble vibration during outer eyewall (zero shake inside the calm eye!)
   const handheldAmp = (1.0 - eyeFactor * 0.75) * 0.045;

@@ -73,12 +73,99 @@
             <div class="intro-hints">
               <span><strong>Space</strong> Play / Pause</span>
               <span><strong>1–5</strong> Jump to Act</span>
+              <span><strong>S</strong> Storm Controls</span>
               <span><strong>C</strong> Director / Free Orbit Cam</span>
               <span><strong>M</strong> Mute</span>
               <span><strong>H</strong> Hide HUD</span>
             </div>
           </div>
         </section>
+
+        <!-- Storm Controls Popup Menu -->
+        <aside id="storm-popup" class="storm-popup hud-fade" role="dialog" aria-label="Storm Controls Popup" aria-hidden="true">
+          <div class="storm-popup-header">
+            <div class="storm-popup-title-wrap">
+              <span class="storm-popup-dot"></span>
+              <span class="storm-popup-title">Storm Controls</span>
+            </div>
+            <div class="storm-popup-actions">
+              <button id="btn-reset-controls" class="popup-mini-btn" type="button" title="Reset to Default">
+                Reset
+              </button>
+              <button id="btn-close-popup" class="popup-close-btn" type="button" title="Close Menu (Esc)" aria-label="Close Storm Controls">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div class="storm-popup-body">
+            <!-- 1. Wind Speed -->
+            <div class="control-group">
+              <div class="control-label-row">
+                <label for="ctrl-wind-speed" class="control-label">Wind Speed</label>
+                <span id="val-wind-speed" class="control-readout">100% · 98 km/h</span>
+              </div>
+              <input
+                id="ctrl-wind-speed"
+                class="popup-slider"
+                type="range"
+                min="20"
+                max="300"
+                value="100"
+                step="5"
+              />
+              <div class="control-ticks">
+                <span>Calm</span>
+                <span>Default</span>
+                <span>EF5 Gale</span>
+              </div>
+            </div>
+
+            <!-- 2. Storm Width -->
+            <div class="control-group">
+              <div class="control-label-row">
+                <label for="ctrl-storm-width" class="control-label">Storm Width</label>
+                <span id="val-storm-width" class="control-readout">1.00× · 14.5 km</span>
+              </div>
+              <input
+                id="ctrl-storm-width"
+                class="popup-slider"
+                type="range"
+                min="25"
+                max="250"
+                value="100"
+                step="5"
+              />
+              <div class="control-ticks">
+                <span>Narrow</span>
+                <span>Mega-Wedge</span>
+                <span>2.5× Colossal</span>
+              </div>
+            </div>
+
+            <!-- 3. View Distance -->
+            <div class="control-group">
+              <div class="control-label-row">
+                <label for="ctrl-view-distance" class="control-label">View Distance</label>
+                <span id="val-view-distance" class="control-readout">149 m · Close</span>
+              </div>
+              <input
+                id="ctrl-view-distance"
+                class="popup-slider"
+                type="range"
+                min="45"
+                max="250"
+                value="100"
+                step="5"
+              />
+              <div class="control-ticks">
+                <span>Point-Blank</span>
+                <span>Ridge Close</span>
+                <span>Far Plain</span>
+              </div>
+            </div>
+          </div>
+        </aside>
 
         <!-- Bottom Director Timeline & Controls -->
         <nav id="control-bar" class="hud-fade" aria-label="Film timeline and controls">
@@ -119,6 +206,10 @@
             </div>
 
             <span id="time-readout" class="time-readout">00:00 / 02:15</span>
+
+            <button id="btn-storm-menu" class="pill-btn controls-trigger-btn" type="button" title="Open Storm Controls Popup (S)" aria-expanded="false" aria-controls="storm-popup">
+              ⚙ Controls
+            </button>
 
             <button id="btn-camera" class="pill-btn" type="button" title="Toggle Director / Free Camera (C)">
               Director Cam
