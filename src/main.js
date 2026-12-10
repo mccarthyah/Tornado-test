@@ -58,7 +58,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2('#d69c6a', 0.002);
 
-const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.25, 1400);
+const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.25, 16000);
 camera.position.set(-2.8, 12.15, 49.5);
 
 // Optional Free Orbit Camera (press C or click button to explore Hollow Vale & Eye freely!)
