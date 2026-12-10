@@ -1,0 +1,18 @@
+{
+  "name": "eye-over-golden-hollow",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "16:9 Three.js audiovisual cinematic film: early evening village and wheat fields watching a massive storm approach, surround in the eye, and pass away.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
